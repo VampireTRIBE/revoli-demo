@@ -17,7 +17,9 @@ describe('Consumer and TBL Reads APIs', () => {
     const supplied = await request(app).get('/api/v1/reads?client=Rivoli&section=Media&year=2026&month=0').expect(200);
     expect(supplied.body.data.reads).toHaveLength(3);
     expect(supplied.body.data.pending).toBe(false);
-    const missing = await request(app).get('/api/v1/reads?client=Rivoli&section=Media&year=2026&month=8').expect(200);
-    expect(missing.body.data).toMatchObject({ reads: [], pending: true, period: '2026-08' });
+    const august = await request(app).get('/api/v1/reads?client=Rivoli&section=Media&year=2026&month=8').expect(200);
+    expect(august.body.data.reads).toHaveLength(1);
+    const missing = await request(app).get('/api/v1/reads?client=Rivoli&section=Media&year=2026&month=7').expect(200);
+    expect(missing.body.data).toMatchObject({ reads: [], pending: true, period: '2026-07' });
   });
 });

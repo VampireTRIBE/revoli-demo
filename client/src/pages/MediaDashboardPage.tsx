@@ -89,6 +89,7 @@ function RivoliMediaPage() {
   const overview = useOverview(filter);
   const platforms = usePlatforms(filter);
   const history=useMediaHistory(filter);
+  const overallHistory=useMediaHistory({year:filter.year});
   // Fetch the full year once: selected-month tables and historic charts share the same verified source.
   const ga4=useGa4V4({year:filter.year});
   const onFilterChange = (year?: number, month?: number) => {
@@ -106,7 +107,7 @@ function RivoliMediaPage() {
 
   return <section className="reference-media-page">
     <div className="reference-media-heading">
-      <div className="v2-client-heading"><div><p className="v2-section-definition">Client: Rivoli</p><h2>Media Performance <span className="reference-badge media-coverage-badge">PARTIAL SOURCE COVERAGE</span> <span className="media-depth-badge">Data depth: Partial</span></h2></div></div>
+      <div className="v2-client-heading"><div><p className="v2-section-definition">Client: Rivoli</p><h2>Media Performance <span className="reference-badge media-coverage-badge">{history.data?.months.find(r=>r.month===filter.month)?.completeSpendCoverage ? "COMPLETE SPEND COVERAGE" : "PARTIAL SOURCE COVERAGE"}</span> <span className="media-depth-badge">Data depth: {history.data?.months.find(r=>r.month===filter.month)?.completeSpendCoverage ? "Spend verified" : "Partial"}</span></h2></div></div>
       <div className="reference-media-controls"><div className="reference-media-toolbar"><div className="media-reporting-filters">{periods.data ? <MediaPeriodFilters
         periods={periods.data}
         year={filter.year}
@@ -128,7 +129,7 @@ function RivoliMediaPage() {
     </div>
     <TblReadsStrip client="Rivoli" section="Media" year={filter.year} month={filter.month ?? 0} />
     <SectionAnatomy number={1} label="Spend and return" question="What went in, what came out" definition="Platform spend (all ad accounts) beside site revenue. Coverage, not ROAS." client="Rivoli" readSection="Media" year={filter.year} month={filter.month} source="Google Ads + Meta workbook exports; reconciled site import. Source coverage must be checked per month.">
-      <MediaConsumerAlignment year={filter.year} month={filter.month} overview={overview.data} history={history.data} ga4={ga4.data} scopedSelection={Boolean(filter.segment?.length || filter.brand?.length)} />
+      <MediaConsumerAlignment year={filter.year} month={filter.month} history={history.data} overallHistory={overallHistory.data} ga4={ga4.data} scopedSelection={Boolean(filter.segment?.length || filter.brand?.length)} />
       {overview.data ? <AttributionNote data={overview.data} history={history.data} month={filter.month}/> : null}
     </SectionAnatomy>
     <SectionAnatomy number={2} label="Acquisition cost" question="What a customer costs" definition="Spend ÷ first-time site purchasers. Platform-claimed purchases shown separately, labelled." client="Rivoli" readSection="Media" year={filter.year} month={filter.month}>
@@ -142,12 +143,8 @@ function RivoliMediaPage() {
     <SectionAnatomy number={4} label="Campaigns" question="What is working hardest, per objective" definition="Cost per reported result inside each objective. Objectives never ranked against each other. No recommendations." client="Rivoli" readSection="Media" year={filter.year} month={filter.month}>
       <CampaignSection filter={filter}/>
     </SectionAnatomy>
-    <SectionAnatomy number={5} label="Competition" question="What rivals are running" definition="Public ad activity from Meta Ad Library and Google Transparency Center. Activity, not spend." client="Rivoli" readSection="Media" year={filter.year} month={filter.month}>
-      {competitionContext.selectedCompetitor
-        ? <ContextualCompetitionPanel context={competitionContext} view="media" />
-        : <p className="media-competition-prompt">Compare against EDIT by Ahmed Seddiqi using the selector above to view its Meta and Google capture data. The competitor capture date is independent of the Media reporting month.</p>}
-    </SectionAnatomy>
     {overview.data ? <ScoreMethod data={overview.data}/> : null}
+    <ContextualCompetitionPanel context={competitionContext} view="media" />
   </section>;
 }
 

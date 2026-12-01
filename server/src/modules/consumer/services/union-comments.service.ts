@@ -1,3 +1,4 @@
+import { importedData } from '../../../config/imported-data.js';
 import { existsSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import XLSX from 'xlsx';
@@ -49,15 +50,19 @@ function normalizeCategory(value: unknown): CommentCategory | null {
   return null;
 }
 /** An optional, analyst-prepared monthly import. Nothing is inferred from social comments. */
+function parseCommentSource() {
+  const file=sourceFile();
+  if(!file)return {file:null,rows:[] as Record<string,unknown>[],valid:false};
+  const workbook=XLSX.readFile(file,{cellDates:false});
+  const sheet=workbook.Sheets['Comment Types']??workbook.Sheets['Monthly Counts']??workbook.Sheets[workbook.SheetNames[0]??''];
+  return {file,rows:sheet?XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:null,raw:true}):[],valid:!!sheet};
+}
 export function getUnionCoopCommentTypes(year: number, month: number) {
-  const file = sourceFile();
+  const {file,rows,valid}=importedData('comments',parseCommentSource);
   const awaiting = (reason: string) => ({available: false, year, month, sourceFile: file ? basename(file) : SOURCE_NAMES[0]!, reason, categories: [] as Array<{category: CommentCategory; count: number}>, total: null as number | null});
   if (!file) return awaiting('Union Coop monthly comment-type export is not supplied. Required: period, category and verified count.');
   if (!month) return awaiting('Select a month to view verified comment categories. All-month aggregation is not approved.');
-  const workbook = XLSX.readFile(file, {cellDates: false});
-  const sheet = workbook.Sheets['Comment Types'] ?? workbook.Sheets['Monthly Counts'] ?? workbook.Sheets[workbook.SheetNames[0] ?? ''];
-  if (!sheet) return awaiting('Comment-type workbook has no readable import sheet.');
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {defval: null, raw: true});
+  if(!valid)return awaiting('Comment-type workbook has no readable import sheet.');
   const target = `${year}-${String(month).padStart(2, '0')}`;
   const values = new Map<CommentCategory, number>();
   for (const row of rows) {

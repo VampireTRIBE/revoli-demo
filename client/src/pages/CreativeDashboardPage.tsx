@@ -1,3 +1,5 @@
+import { ApprovedTopContent } from '../features/creative/components/ApprovedTopContent';
+import { VerifiedOctoberPanel } from '../features/creative/components/VerifiedOctoberPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { isAxiosError } from 'axios';
 import type { ReactNode } from 'react';
@@ -98,13 +100,10 @@ export function CreativeDashboardPage() {
         <button type="button" className={mainTab === 'organic' ? 'active' : ''} onClick={() => onMainTabChange('organic')}>{dashboard.data.brand.id === 'union-coop' ? 'Organic' : 'Account / content'} ({dashboard.data.brand.label})</button>
         <button type="button" className={mainTab === 'paid' ? 'active' : ''} onClick={() => onMainTabChange('paid')}>Paid (Meta + Google)</button>
       </div>
-      {mainTab === 'organic' ? dashboard.data.brand.id === 'union-coop' ? <OrganicPanel data={dashboard.data} /> : <AccountCreativePanel key={dashboard.data.brand.id} data={dashboard.data}/> : <PaidPanel data={dashboard.data} />}
+      {dashboard.data.verifiedOctober ? <VerifiedOctoberPanel data={dashboard.data.verifiedOctober} paid={mainTab==='paid'}/> : mainTab === 'organic' ? dashboard.data.brand.id === 'union-coop' ? <OrganicPanel data={dashboard.data} /> : <AccountCreativePanel key={dashboard.data.brand.id} data={dashboard.data}/> : <PaidPanel data={dashboard.data} />}
       <OverallMethod data={dashboard.data} />
-      {creativeCompetitionEnabled ? <section className="creative-competition-strip creative-mt"><div className="creative-section-heading"><h3>Competition · imported ad activity</h3><span>Meta Ad Library / Google Ads Transparency Center · activity, not spend</span></div>
-        {!competitionContext.selectedCompetitor ? <p>Choose an approved competitor from the Competition selector above. If its capture is absent, no competitor measurements are shown.</p> : null}
-        <ContextualCompetitionPanel context={competitionContext} view="creative" />
-      </section> : null}
       {dashboard.data.brand.id === 'union-coop' ? <CleoMarketPanel /> : null}
+      {creativeCompetitionEnabled ? <ContextualCompetitionPanel context={competitionContext} view="creative" /> : null}
     </>}
   </section>;
 }
@@ -114,7 +113,7 @@ function DataDepth({ data }: { data: CreativeDashboard }) {
   if (['souq-al-haraj', 'souq-al-jubail'].includes(brand)) {
     return <span className="creative-depth" title="No approved CSV identifies this exact brand">Data depth: awaiting verified source</span>;
   }
-  const depth = brand === 'union-coop' ? 3 : brand === 'pocari-sweat' ? 2 : 1;
+  const depth = data.verifiedOctober ? 2 : brand === 'union-coop' ? 3 : brand === 'pocari-sweat' ? 2 : 1;
   return <span className="creative-depth">Data depth: Level {depth} of 3</span>;
 }
 function CreativeSummary({ data }: { data: CreativeDashboard }) {
@@ -128,7 +127,7 @@ function CreativeSummary({ data }: { data: CreativeDashboard }) {
 export function CreativeSlot({ number, title, subtitle, children, client, year, month }: { number: number; title: string; subtitle: string; children: ReactNode; client: string; year: number; month: number }) {
   const name = number === 1 ? 'Output' : number === 2 ? 'Attention' : number === 3 ? 'Engagement' : 'Top content';
   const question = number === 1 ? 'What was published, with how much effort' : number === 2 ? 'Who saw it' : number === 3 ? 'How people responded' : 'What worked and why';
-  const definition = number === 1 ? 'Eligible per-post records from the monthly workbook; never an all-published total.' : number === 2 ? 'Reach, views, frequency and watch time. Platforms never combined.' : number === 3 ? 'Interactions ÷ reach with counts printed. Median beside best; giveaway beside non-giveaway.' : 'Imported Top 3 with signed analyst notes and thumbnails.';
+  const definition = number === 1 ? 'Scored once a post reaches 500 people; smaller posts are listed, not scored. Published totals retain their source scope.' : number === 2 ? 'Reach, views, frequency and watch time. Platforms never combined.' : number === 3 ? 'Interactions ÷ reach with counts printed. Typical means the middle post, not the average; one viral post cannot flatter the month. Giveaway and everyday content stay separate.' : 'Imported Top 3 with signed analyst notes and thumbnails.';
   return <SectionAnatomy number={number} label={name} question={question} definition={definition} client={client} readSection="Creative" year={year} month={month}>
     <div className="v2-creative-slot-body" data-original-title={title} title={subtitle}>{children}</div>
   </SectionAnatomy>;
@@ -171,7 +170,7 @@ function accountHistory(data: CreativeDashboard, metric: CreativeAccountMetricSu
   const current=rows.find(row=>row.month===month), previous=rows.find(row=>row.month===month-1);
   if(!current)return undefined;
   const series=Array.from({length:Math.min(8,month)},(_,i)=>rows.find(row=>row.month===month-Math.min(8,month)+i+1)?.value??null);
-  return {series,current:metric.value,previous:current.complete&&previous?.complete?previous.value:null,period:new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(data.filter.year,month-2,1))),kind:'relative'};
+  return {series,current:metric.value,previous:current.complete&&previous?.complete?previous.value:null,period:new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(data.filter.year,month-2,1))),kind:'relative',smallCountFloor:100};
 }
 
 function AccountCreativePanel({data}:{data:CreativeDashboard}) {
@@ -182,15 +181,14 @@ function AccountCreativePanel({data}:{data:CreativeDashboard}) {
   const metrics=account.dailyMetrics.filter(row=>row.platform===platform);
   const summaries=account.wholePeriodSummaries.filter(row=>row.platform===platform);
   const scope={client:data.brand.label,readSection:'Creative' as const,year:data.filter.year,month:data.filter.month};
-  const output=summaries.filter(row=>/published content|feed summary|stories summary/i.test(row.title));
-  const detail=(row:CreativeAccountMetricSummary)=>`${row.observedDays} observed days · ${formatShortDate(row.periodStart)} to ${formatShortDate(row.periodEnd)} · ${row.aggregation==='daily-average-and-peak'?'daily average, not unique audience':row.aggregation==='last-observation'?'latest stock':'sum of observations'} · ${row.sourceFiles.map(file=>file.split('/').at(-1)).join(', ')}`;
-  const cards=(rows:CreativeAccountMetricSummary[])=>rows.length?<div className="creative-paid-source-grid v2-brand-metrics">{rows.map(row=><CreativeSourceMetric key={row.metric} label={row.label} value={formatAccountMetric(row.value,row.aggregation)} detail={detail(row)} history={accountHistory(data,row)}/>)}</div>:<AwaitingLine source="No matching daily account observations in this period." owner="TBL"/>;
-  if(!account.available)return <AwaitingLine source={data.organic.availabilityMessage??account.message??'Approved account or post-level export not supplied.'} owner="TBL"/>;
+  const detail=(row:CreativeAccountMetricSummary)=>`${row.observedDays} observed days · ${formatShortDate(row.periodStart)} to ${formatShortDate(row.periodEnd)} · ${row.aggregation==='daily-average-and-peak'?'daily average, not unique audience':row.aggregation==='last-observation'?'latest stock':'sum of observations'}`;
+  const cards=(rows:CreativeAccountMetricSummary[])=>rows.length?<div className="creative-paid-source-grid v2-brand-metrics">{rows.map(row=><CreativeSourceMetric key={row.metric} label={row.label} value={formatAccountMetric(row.value,row.aggregation)} detail={detail(row)} history={accountHistory(data,row)}/>)}</div>:<AwaitingLine source="No matching daily account observations in this period." owner="Creative team"/>;
+  if(!account.available)return <AwaitingLine source={data.organic.availabilityMessage??account.message??'Approved account or post-level export not supplied.'} owner="Creative team"/>;
   return <div className="v2-account-creative" aria-label="Available source-backed account metrics">
     <p className="v2-section-definition">Account reporting only. Post-level rankings, unique monthly reach and organic/paid separation are not inferred from aggregate exports. Changes require two full daily windows; partial-month observations remain visible without a delta.</p>
     <div className="creative-subtabs" role="group" aria-label="Account platform">{platforms.map(item=><button type="button" key={item} className={platform===item?'active':''} aria-pressed={platform===item} onClick={()=>setSelected(item)}>{displayPlatform(item)}</button>)}</div>
     <SectionAnatomy {...scope} number={1} label="Output" question="What was published, with how much effort" definition="Source-reported publishing counts. Whole-export summaries are not monthly totals.">
-      {output.length?<>{output.map(section=><div key={section.sourceFile}><p className="v2-section-definition">{section.title} · {section.reportingScope}</p><div className="creative-paid-source-grid v2-brand-metrics">{section.rows.filter(row=>/posts|stories|photos|reels/i.test(row.label)).map(row=><CreativeSourceMetric key={row.label} label={row.label} value={formatNumber(row.values[0]??null)} detail={section.sourceFile.split('/').at(-1)}/>)}</div></div>)}</>:<AwaitingLine source="Published content counts not supplied for this platform." owner="TBL"/>}
+      <AwaitingLine source="Monthly published content counts not supplied; undated figures are in the account archive." owner="Creative team"/>
     </SectionAnatomy>
     <SectionAnatomy {...scope} number={2} label="Attention" question="Who saw it" definition="Daily views, reach and viewers retain their source aggregation; follower totals are stocks, not daily sums.">
       {cards(metrics.filter(row=>['views','reach','viewers','followersTotal'].includes(row.metric)))}
@@ -198,12 +196,16 @@ function AccountCreativePanel({data}:{data:CreativeDashboard}) {
       {data.brand.id==='pocari-sweat'?summaries.map(section=><div key={section.sourceFile} className="creative-paid-source-grid v2-brand-metrics">{section.rows.filter(row=>/^(Reach|Impressions)$/.test(row.label)).map(row=><CreativeSourceMetric key={row.label} label={`${section.title.startsWith('Stories')?'Stories':'Feed'} ${row.label.toLowerCase()}`} value={formatNumber(row.values[0]??null)} detail="Whole export · attribution not inferred"/>)}</div>):null}
     </SectionAnatomy>
     <SectionAnatomy {...scope} number={3} label="Engagement" question="How people responded" definition="Source-reported interactions and account actions; no per-post engagement rate is inferred.">
-      {metrics.some(row=>['contentInteractions','follows','visits','linkClicks'].includes(row.metric))?cards(metrics.filter(row=>['contentInteractions','follows','visits','linkClicks'].includes(row.metric))):data.brand.id!=='pocari-sweat'?<AwaitingLine source="Account interaction observations not supplied." owner="TBL"/>:null}
+      {metrics.some(row=>['contentInteractions','follows','visits','linkClicks'].includes(row.metric))?<div className="v2-account-signals">{metrics.filter(row=>['contentInteractions','follows','visits','linkClicks'].includes(row.metric)).map(row=><div key={row.metric}><span>{row.label}</span><b>{formatAccountMetric(row.value,row.aggregation)}</b><small>{detail(row)}</small>{(()=>{const h=accountHistory(data,row);return h?<><DeltaLine previous={h.previous} current={h.current} period={h.period} smallCountFloor={100}/><SparkBars values={h.series}/></>:null;})()}</div>)}</div>:data.brand.id!=='pocari-sweat'?<AwaitingLine source="Account interaction observations not supplied." owner="Creative team"/>:null}
       {data.brand.id==='pocari-sweat'?summaries.map(section=><div key={section.sourceFile} className="creative-paid-source-grid v2-brand-metrics">{section.rows.filter(row=>/^(Likes|Comments|Replies|Exits)$/.test(row.label)).map(row=><CreativeSourceMetric key={row.label} label={`${section.title.startsWith('Stories')?'Stories':'Feed'} ${row.label.toLowerCase()}`} value={formatNumber(row.values[0]??null)} detail="Whole export · source count"/>)}</div>):null}
     </SectionAnatomy>
     <SectionAnatomy {...scope} number={4} label="Top content" question="What worked and why" definition="Only source-backed content detail. Format breakdowns are not a per-post ranking.">
-      {data.paid.meta.available?<><p className="v2-section-definition">Paid records from the whole export, ordered by spend; not an organic Top 3.</p><PaidCreativeGallery records={data.paid.meta.records}/></>:<AwaitingLine source="Post-level metrics, approved Top 3 and thumbnails have not been supplied for this account." owner="TBL"/>}
-      {platform==='facebook'||platform==='instagram'?<details className="creative-method"><summary>Source account and format summaries</summary><AccountLevelSection data={data} platform={platform}/></details>:null}
+      {data.souqTop3?.length?<ApprovedTopContent items={data.souqTop3.map(r=>({...r,description:r.caption,metrics:`Views: ${formatNumber(r.views)} · Interactions: ${formatNumber(r.interactions)} · Reach: ${r.reach}`}))}/>:data.paid.meta.available?<><p className="v2-section-definition">Paid records from the whole export, ordered by spend; not an organic Top 3.</p><PaidCreativeGallery records={data.paid.meta.records}/></>:<AwaitingLine source="Post-level metrics, approved Top 3 and thumbnails have not been supplied for this account." owner="Creative team"/>}
+      {summaries.length>0?<details className="creative-method"><summary>Account archive · no dates</summary><p>These tables are not filtered by Month.</p>{(['format','audience','other'] as const).map(group=>{
+        const sections=summaries.filter(section=>{const identity=`${section.sourceFile} ${section.title}`;return (/audience|countries|cities|gender|age/i.test(identity)?'audience':/format/i.test(identity)?'format':'other')===group;});
+        if(!sections.length)return null;
+        return <section key={group} className="creative-mt"><h3>{group==='format'?'Content formats':group==='audience'?'Audience':'Other account observations'}</h3>{group!=='other'?<TblReadsStrip client={data.brand.label} section="Creative" year={data.filter.year} month={data.filter.month} archive linkedCard={group==='format'?'Whole-export format':'Whole-export audience'}/>:null}{sections.map(section=><article key={`${section.sourceFile}:${section.title}`}><h4>{section.title}</h4><div className="creative-table-wrap"><table><thead><tr><th>Label</th>{section.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{section.rows.map((r,i)=><tr key={i}><td>{r.label}</td>{r.values.map((v,j)=>{const column=section.rows.map(row=>row.values[j]);const total=column.reduce<number>((sum,value)=>sum+(value??0),0);const isPercentage=group==='audience'&&/audience|countries|cities|gender|age/i.test(section.title)&&v!=null&&v>=0&&v<=100;const additive=group==='format'&&/published content|content interactions|views|reach|impressions/i.test(section.title)&&!/rate|avg|average|percent/i.test(section.title)&&section.rows.every(row=>!/^total$|^all$/i.test(row.label))&&column.every(value=>value!=null&&value>=0)&&total>0;const share=v==null?null:isPercentage?v:additive?100*v/total:null;return <td key={j}>{formatSummaryValue(v,section.title)}{share!=null?<div className="v2-share-track" title={isPercentage?'Reported percentage':'Share of supplied rows'}><i style={{width:`${Math.min(100,Math.max(0,share))}%`}}/></div>:null}</td>;})}</tr>)}</tbody></table></div></article>)}</section>;
+      })}</details>:null}
     </SectionAnatomy>
   </div>;
 }
@@ -226,7 +228,7 @@ function OrganicPanel({ data }: { data: CreativeDashboard }) {
   const reason = isSouq
     ? (data.organic.availabilityMessage ?? 'AWAITING: Approved post-level Souq Creative import not supplied. Account CSV observations remain separately available for source-labelled brands.')
     : data.brand.id === 'pocari-sweat'
-      ? 'AWAITING: Full paid ad-level export and approved post-level Creative analysis (owner: TBL to confirm).'
+      ? 'AWAITING: Full paid ad-level export and approved post-level Creative analysis (owner: Creative team).'
       : (data.organic.availabilityMessage ?? 'No approved post-level import for this brand and period.');
   const rawReason = data.brand.id === 'union-coop' ? 'Awaiting a comparable monthly publishing summary.' : reason;
   const selectedBenchmark = data.filter.month > 0 ? insights.trend.find((row) => row.year === data.filter.year && row.month === data.filter.month) : null;
@@ -235,19 +237,19 @@ function OrganicPanel({ data }: { data: CreativeDashboard }) {
   return <>
     <CreativeSlot client={creativeReadsClient(data.brand.id)} year={data.filter.year} month={data.filter.month} number={1} title="Output" subtitle="Published content and effort against measured return. Never estimate missing Stories.">
       <div className="creative-paid-source-grid">
-        <CreativeSourceMetric history={creativeHistory(data,'posts')} label="Ranking-eligible posts (reach ≥500)" value={hasPosts ? formatNumber(currentKpi?.posts ?? postCount) : 'n/a'} detail={hasPosts ? 'Eligible per-post records only; not an all-published total' : reason} />
-        <CreativeSourceMetric history={creativeHistory(data,'reels')} label="Ranking-eligible reels (reach ≥500)" value={hasPosts ? formatNumber(currentKpi?.reels ?? reelCount) : 'n/a'} detail={hasPosts ? 'Eligible per-post records only; not an all-published total' : reason} />
-        <CreativeSourceMetric history={creativeHistory(data,'stories')} label="Stories published" value={selectedBenchmark ? formatNumber(selectedBenchmark.stories) : 'n/a'} detail={selectedBenchmark ? 'Monthly Benchmarks · all published Stories; excluded from eligible post counts' : rawReason} />
-        <CreativeSourceMetric history={creativeHistory(data,'publishedOutput')} label="Publishing output" value={selectedBenchmark ? formatNumber(selectedBenchmark.publishedOutput) : 'n/a'} detail={storyShare != null ? `${formatPercent(storyShare, 1)} Stories in the approved monthly output; engagement measured on eligible posts only` : rawReason} />
+        <CreativeSourceMetric history={creativeHistory(data,'publishedOutput')} label="Published this month" value={selectedBenchmark ? formatNumber(selectedBenchmark.publishedOutput) : 'n/a'} detail={storyShare != null ? `${formatNumber(currentKpi?.posts ?? postCount)} posts scored · ${formatNumber(currentKpi?.reels ?? reelCount)} reels scored · ${formatNumber(selectedBenchmark?.stories ?? null)} stories; publishing and scoring scopes remain separate.` : rawReason} />
+        <CreativeSourceMetric history={creativeHistory(data,'posts')} label="Posts scored" value={hasPosts ? formatNumber(currentKpi?.posts ?? postCount) : 'n/a'} detail={hasPosts ? 'Eligible per-post records only; not an all-published total' : reason} />
+        <CreativeSourceMetric history={creativeHistory(data,'reels')} label="Reels scored" value={hasPosts ? formatNumber(currentKpi?.reels ?? reelCount) : 'n/a'} detail={hasPosts ? 'Eligible per-post records only; not an all-published total' : reason} />
+        <CreativeSourceMetric history={creativeHistory(data,'stories')} label="Stories" value={selectedBenchmark ? formatNumber(selectedBenchmark.stories) : 'n/a'} detail={selectedBenchmark ? 'Monthly Benchmarks · all published Stories; excluded from eligible post counts' : rawReason} />
       </div>
     </CreativeSlot>
     <CreativeSlot client={creativeReadsClient(data.brand.id)} year={data.filter.year} month={data.filter.month} number={2} title="Attention" subtitle="Reach, views, frequency and account-level trends. Platforms are never combined.">
       {hasPosts ? <>
         <div className="creative-paid-source-grid">
-          <CreativeSourceMetric history={creativeHistory(data,'reach')} label="Summed post reach" value={formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} detail="Not unique monthly audience" />
-          <CreativeSourceMetric history={creativeHistory(data,'views')} label="Post views" value={formatNumber(currentKpi?.views ?? data.organic.totalViews)} detail="Eligible source records" />
-          <CreativeSourceMetric history={creativeHistory(data,'frequency')} label="Frequency" value={formatRatio(currentKpi?.frequency ?? data.organic.frequency)} detail={`${formatNumber(currentKpi?.views ?? data.organic.totalViews)} views / ${formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} matching reach`} />
-          <CreativeSourceMetric label="Watch-time coverage" value={`${data.organic.watchTimeCoverage.populatedReels} / ${data.organic.watchTimeCoverage.totalReels}`} detail="Reels with supplied watch time / eligible Reels" />
+          <CreativeSourceMetric history={creativeHistory(data,'reach')} label="People reached" value={formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} detail="Post reaches added up; one person can count more than once." />
+          <CreativeSourceMetric history={creativeHistory(data,'views')} label="Views" value={formatNumber(currentKpi?.views ?? data.organic.totalViews)} detail="Eligible source records" />
+          <CreativeSourceMetric history={creativeHistory(data,'frequency')} label="Views per person" value={formatRatio(currentKpi?.frequency ?? data.organic.frequency)} detail={`${formatNumber(currentKpi?.views ?? data.organic.totalViews)} views / ${formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} matching reach`} />
+          <CreativeSourceMetric label="Watch time" value={`Supplied for ${data.organic.watchTimeCoverage.populatedReels} of ${data.organic.watchTimeCoverage.totalReels} reels`} detail="Reels with supplied watch time / eligible Reels" />
         </div>
         {follows?.posts != null ? <p className="creative-support">{formatNumber(follows.posts)} follows attributed to posts (supplied Creative Cuts).</p> : <p className="creative-support">Follows: n/a (no compatible imported follows cut for the selected period).</p>}
         <PreparedTrend data={data} metric="frequency" />
@@ -256,28 +258,25 @@ function OrganicPanel({ data }: { data: CreativeDashboard }) {
         <p className="creative-support">Frequency: n/a. Account daily observations cannot be turned into per-post frequency.</p>
       </>}
     </CreativeSlot>
-    <CreativeSlot client={creativeReadsClient(data.brand.id)} year={data.filter.year} month={data.filter.month} number={3} title="Engagement" subtitle="Median versus best, earned versus rented engagement, and an action mix that is actually supplied.">
+    <CreativeSlot client={creativeReadsClient(data.brand.id)} year={data.filter.year} month={data.filter.month} number={3} title="Engagement" subtitle="Median beside best; prize and everyday content shown separately, with supplied action mix.">
       {hasPosts ? <>
         <div className="creative-grid three">
-          <CreativeSourceMetric history={creativeHistory(data,'medianEngagementRate',true)} label="Typical · median active engagement" value={typical ? formatPercent(typical.medianActiveEngagementRate, 2) : 'n/a'} detail={typical ? `${formatNumber(typical.eligiblePosts)} eligible posts · monthly prepared benchmark` : 'n/a (monthly prepared benchmark not supplied)'} />
-          <CreativeSourceMetric history={creativeHistory(data,'bestEngagementRate',true)} label="Best · post engagement" value={top3[0] ? formatPercent(top3[0].activeEngagementRate, 2) : 'n/a'} detail={top3[0] ? `${formatNumber(top3[0].activeActions)} actions / ${formatNumber(top3[0].reach)} reach` : 'n/a (approved top-three for this month not supplied)'} />
-          <CreativeSourceMetric history={creativeHistory(data,'activeEngagementRate',true)} label="Active engagement" value={formatPercent(currentKpi?.activeEngagementRate ?? data.organic.activeEngagementRate, 2)} detail={`${formatNumber(currentKpi?.actions ?? data.organic.activeActions)} actions / ${formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} matched reach`} />
+          <CreativeSourceMetric history={creativeHistory(data,'medianEngagementRate',true)} label="Typical post" value={typical ? formatPercent(typical.medianActiveEngagementRate, 2) : 'n/a'} detail={typical ? `${formatNumber(typical.eligiblePosts)} eligible posts · monthly prepared benchmark` : 'n/a (monthly prepared benchmark not supplied)'} />
+          <CreativeSourceMetric history={creativeHistory(data,'bestEngagementRate',true)} label="Best post" value={top3[0] ? formatPercent(top3[0].activeEngagementRate, 2) : 'n/a'} detail={top3[0] ? `${formatNumber(top3[0].activeActions)} actions / ${formatNumber(top3[0].reach)} reach` : 'n/a (approved top-three for this month not supplied)'} />
+          <CreativeSourceMetric history={creativeHistory(data,'activeEngagementRate',true)} label="Actions per person reached" value={formatPercent(currentKpi?.activeEngagementRate ?? data.organic.activeEngagementRate, 2)} detail={`${formatNumber(currentKpi?.actions ?? data.organic.activeActions)} actions / ${formatNumber(currentKpi?.reach ?? data.organic.summedPostReach)} matched reach`} />
         </div>
         <div className="creative-grid two creative-mt">
-          <CreativeSourceMetric history={creativeHistory(data,'giveawayShare',true)} label="Giveaway share of actions" value={giveaway?.shareOfTotalActions != null ? formatPercent(giveaway.shareOfTotalActions, 1) : 'n/a'} detail={giveaway?.posts != null ? `${formatNumber(giveaway.posts)} giveaway posts · approved Creative Cuts` : 'No giveaway action-share cut for this selected period'} />
-          <CreativeSourceMetric history={creativeHistory(data,'nonGiveawayMedian',true)} label="Non-giveaway median" value={nonGiveaway?.medianActiveEngagementRate != null ? formatPercent(nonGiveaway.medianActiveEngagementRate, 2) : 'n/a'} detail={nonGiveaway?.posts != null ? `${formatNumber(nonGiveaway.posts)} non-giveaway posts · approved Creative Cuts` : 'No non-giveaway cut for this selected period'} />
+          <CreativeSourceMetric history={creativeHistory(data,'giveawayShare',true)} label="Engagement bought by prizes" value={giveaway?.shareOfTotalActions != null ? formatPercent(giveaway.shareOfTotalActions, 1) : 'n/a'} detail={giveaway?.posts != null ? `${formatNumber(giveaway.posts)} giveaway posts · approved Creative Cuts` : 'No giveaway action-share cut for this selected period'} />
+          <CreativeSourceMetric history={creativeHistory(data,'nonGiveawayMedian',true)} label="Everyday content, typical post" value={nonGiveaway?.medianActiveEngagementRate != null ? formatPercent(nonGiveaway.medianActiveEngagementRate, 2) : 'n/a'} detail={nonGiveaway?.posts != null ? `${formatNumber(nonGiveaway.posts)} non-giveaway posts · approved Creative Cuts` : 'No non-giveaway cut for this selected period'} />
         </div>
-        {insights.cuts.filter((row) => row.cut === 'Action mix').length ? <div className="creative-card creative-mt"><h3>Action mix · supplied cut</h3><div className="creative-action-list">{insights.cuts.filter((row) => row.cut === 'Action mix').map((row) => <div key={row.value}><span>{row.value}</span><b>{row.shareOfTotalActions != null ? formatPercent(row.shareOfTotalActions, 1) : 'n/a (share unavailable)'}</b></div>)}</div></div> : <div className="creative-awaiting creative-mt">Action mix: n/a. Compatible action-share cuts are not supplied for this period.</div>}
+        {insights.cuts.filter((row) => row.cut === 'Action mix').length ? <div className="creative-card creative-mt"><h3>What the actions were</h3><div className="creative-action-list">{insights.cuts.filter((row) => row.cut === 'Action mix').map((row) => <div key={row.value}><span>{row.value}</span><i className="v2-action-bar" style={{width:`${Math.max(0,Math.min(100,(row.shareOfTotalActions??0)*100))}%`}}/><b>{row.shareOfTotalActions != null ? formatPercent(row.shareOfTotalActions, 1) : 'n/a (share unavailable)'}</b></div>)}</div></div> : <div className="creative-awaiting creative-mt">Action mix: n/a. Compatible action-share cuts are not supplied for this period.</div>}
         <PreparedTrend data={data} metric="engagement" />
       </> : <div className="creative-awaiting">{reason} Paid shares and saves remain n/a for Pocari; no Facebook/Instagram metrics are mixed.</div>}
     </CreativeSlot>
     <CreativeSlot client={creativeReadsClient(data.brand.id)} year={data.filter.year} month={data.filter.month} number={4} title="Top content" subtitle="CEO view: the imported Top 3 and band summary. Full details are available on demand.">
       {hasPosts ? <>
-        {top3.length ? <div className="creative-top-three">{top3.map((post) => <article className="creative-card creative-top-card" key={`${post.postId}:${post.rank}`}>
-          {post.imageUrl ? <div className="creative-top-image"><img src={post.imageUrl} alt={`Imported creative ${post.postId}`} loading="lazy" /></div> : <div className="v2-gallery-awaiting" role="status">AWAITING · Approved thumbnail · Owner: TBL</div>}
-          <div className="creative-top-meta"><span>#{post.rank} · {post.postType} · {post.date}</span><strong>{formatPercent(post.activeEngagementRate, 2)}</strong><small>{formatNumber(post.activeActions)} actions / {formatNumber(post.reach)} reach</small><p>{post.theme !== 'Untagged' ? `Tagged theme: ${post.theme}. ` : ''}{post.language} · {post.day} · {post.timeSlot}{post.giveaway ? ' · Giveaway' : ''}</p><p className="creative-source-factors">Imported factors: {post.postType}, {post.language}, {post.day}, {post.timeSlot}{post.giveaway ? ', giveaway' : ''}. These are source fields, not an analyst verdict.</p>{post.caption ? <p className="creative-source-caption" title={post.caption}>{post.caption}</p> : null}{post.postUrl ? <a href={post.postUrl} target="_blank" rel="noopener noreferrer">View source post</a> : null}</div>
-        </article>)}</div> : <div className="creative-awaiting">Monthly Top 3: n/a (prepared monthly ranking not supplied for this period).</div>}
-        {top3.length ? <p className="creative-support">Rankings, factors and captions imported from UnionCoop-Creative-WhyItWorked-Import.xlsx. No signed why-it-worked prose is included; editorial statements are omitted until approved.</p> : null}
+        <ApprovedTopContent items={top3.map(post=>({rank:post.rank,platform:'Instagram',date:post.date,format:post.postType,description:post.caption??post.postType,metrics:`${formatPercent(post.activeEngagementRate,2)} · ${formatNumber(post.activeActions)} actions / ${formatNumber(post.reach)} reach`,factors:[post.postType,post.language,post.day,post.timeSlot,post.giveaway?'Giveaway':'',post.theme!=='Untagged'?post.theme:''].filter(Boolean).join(', '),prose:post.prose,thumbnail:post.imageUrl,sourceUrl:post.postUrl}))}/>
+        {posts.some(post=>post.imageUrl)?<CreativeGalleryBands posts={posts.filter(post=>post.imageUrl)}/>:null}
         <div className="creative-card creative-mt"><div className="creative-section-heading"><h3>Top / Core / Low bands</h3><span>Imported band classification</span></div><div className="creative-band-summary">{(['Top','Core','Low'] as const).map((band) => <div key={band}><strong>{band}</strong><span>{formatNumber(posts.filter((post) => post.band === band).length)} posts</span></div>)}</div></div>
         <details className="creative-method"><summary>See all posts · full Top / Core / Low grid</summary><CreativeGalleryBands posts={posts} /></details>
         <details className="creative-method"><summary>See all Creative Cuts</summary><CreativeCuts data={data} /></details>
@@ -299,8 +298,8 @@ function PreparedTrend({ data, metric }: { data: CreativeDashboard; metric: 'eng
       value: row ? (metric === 'engagement' ? row.medianActiveEngagementRate * 100 : row.medianFrequency) : null,
     };
   });
-  return <section className="creative-card creative-mt creative-trend-section"><div className="creative-section-heading"><h3>{metric === 'engagement' ? 'Monthly median active engagement' : 'Monthly median frequency'}</h3><span>{metric === 'engagement' ? 'Percent' : 'Views / reach'} · Jan {data.filter.year} onward</span></div><div className="creative-trend-chart" role="img" aria-label={`Monthly ${metric} trend, single axis`}>
-    <ResponsiveContainer width="100%" height={210}><LineChart data={points} margin={{ top: 12, right: 22, left: 2, bottom: 5 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis stroke="var(--muted)" width={42} tickFormatter={(value: number) => metric === 'engagement' ? `${value}%` : `${value}x`} /><Tooltip formatter={(value) => `${Number(value).toFixed(2)}${metric === 'engagement' ? '%' : 'x'}`} /><Line dataKey="value" type="linear" stroke="var(--ink)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} /></LineChart></ResponsiveContainer>
+  return <section className="creative-card creative-mt creative-trend-section"><div className="creative-section-heading"><h3>{metric === 'engagement' ? 'Monthly median active engagement' : 'Monthly views per person'}</h3><span>{metric === 'engagement' ? 'Percent' : 'Views / reach'} · Jan {data.filter.year} onward</span></div><div className="creative-trend-chart" role="img" aria-label={`Monthly ${metric} trend, single axis`}>
+    <ResponsiveContainer width="100%" height={210}><LineChart data={points} margin={{ top: 12, right: 22, left: 2, bottom: 5 }}><CartesianGrid  stroke="var(--line)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis stroke="var(--muted)" width={42} tickFormatter={(value: number) => metric === 'engagement' ? `${value}%` : `${value}x`} /><Tooltip formatter={(value) => `${Number(value).toFixed(2)}${metric === 'engagement' ? '%' : 'x'}`} /><Line dataKey="value" type="linear" stroke="var(--ink)" strokeWidth={2} dot={(props: {cx?: number; cy?: number; index?: number; value?: number | null}) => props.value == null || props.cx == null || props.cy == null ? <g/> : <circle key={props.index} cx={props.cx} cy={props.cy} r={props.index === lastMonth-1 ? 4 : 3} fill={props.index === lastMonth-1 ? "var(--ink)" : "white"} stroke="var(--ink)" strokeWidth={1.5}/>} connectNulls={false} /></LineChart></ResponsiveContainer>
   </div><p className="creative-source-note">Source: Monthly Benchmarks. Missing months are not interpolated; the series has one y-axis.</p></section>;
 }
 function CreativeCuts({ data }: { data: CreativeDashboard }) {
@@ -405,10 +404,11 @@ interface CreativeCardHistory {
   current: number;
   period: string;
   kind: 'points' | 'relative';
+  smallCountFloor?:number;
 }
 function CreativeSourceMetric({ label, value, detail, history }: { label: string; value: string; detail?: string; history?: CreativeCardHistory }) {
   return <div className="creative-card creative-paid-source"><span>{label}</span><strong><CountUpValue value={value}/></strong>
-    {history ? <div className="creative-card-history"><DeltaLine previous={history.previous} current={history.current} period={history.period} kind={history.kind} /><SparkBars values={history.series} /></div> : null}
+    {history ? <div className="creative-card-history"><DeltaLine previous={history.previous} current={history.current} period={history.period} kind={history.kind} smallCountFloor={history.smallCountFloor} /><SparkBars values={history.series} /></div> : null}
     {detail ? <small>{detail}</small> : null}</div>;
 }
 
@@ -463,7 +463,7 @@ function formatAccountMetric(value: number | null, aggregation: CreativeAccountM
 
 function formatSummaryValue(value: number | null, title: string): string {
   if (value == null) return 'N/A';
-  const percentageSection = /audience|countries|cities|gender/i.test(title);
+  const percentageSection = /audience|countries|cities|gender|age/i.test(title);
   return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}${percentageSection ? '%' : ''}`;
 }
 

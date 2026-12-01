@@ -1,3 +1,4 @@
+import { ApprovedAssetImage } from '../components/ApprovedAssetImage';
 import { ExternalLink, Images, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -195,7 +196,7 @@ function CreativeGallery({ data, onClose }: { data: CompetitionDashboard; onClos
 
 function CreativeImage({ screenshot, label }: { screenshot: CompetitionScreenshot | null; label: string }) {
   return screenshot?.associationVerified
-    ? <img className="competition-image" src={competitionAssetUrl(screenshot.assetUrl)} alt={`${label}; ${screenshot.multiAd ? `full screenshot containing ${screenshot.libraryIds.length} ads` : 'ad screenshot'}`} loading="lazy" />
+    ? <ApprovedAssetImage className="competition-image" src={competitionAssetUrl(screenshot.assetUrl)} alt={`${label}; ${screenshot.multiAd ? `full screenshot containing ${screenshot.libraryIds.length} ads` : 'ad screenshot'}`} loading="lazy" />
     : <div className="competition-image-placeholder">Image not available</div>;
 }
 

@@ -1,0 +1,16 @@
+PASS Highlights source-cell adapter: 27 private rows, 26 approved, correct period and no private metadata
+PASS Verified monthly Creative source-cell adapter: 5 platforms, AED 89,204, 3 Top Content
+PASS unsigned Souqs placeholders excluded
+PASS period isolation
+PASS revised campaign values take precedence
+PASS strict spend coverage gate
+PASS access middleware with mock request/response
+142 TypeScript/TSX files checked, 0 syntax errors. Not a semantic typecheck.
+PASS campaign calculation regression: objective/platform/measure separation, cost formulas, missing denominators, zero spend, fractional conversions, strict aggregation and conflicting metadata.
+Highlights: 27 source rows, 26 signed, 1 unsigned (Read Me describes two NO rows; actual flags govern).
+UC October: five platforms, 27 channel/aggregate rows, 3 Top Content rows, four paid lines AED 89,204; reach 158,072 -> 241,487.
+Competition register source rows: Carrefour 57, LuLu 54, EDIT Google 30, EDIT Meta November 68.
+carrefour-uae 2026-11-18: 10 nonempty packaged gallery files.
+lulu-hypermarket 2026-11-18: 10 nonempty packaged gallery files.
+edit-by-ahmed-seddiqi 2026-11-03: 15 nonempty packaged gallery files.
+Souqs: 6 template rows, zero signed rows.

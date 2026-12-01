@@ -9,6 +9,6 @@ export function useCompetitionDashboard(filter: CompetitionFilter) {
   return useQuery({
     queryKey: ['competition', 'dashboard', filter],
     queryFn: () => fetchCompetitionDashboard(filter),
-    enabled: Boolean(filter.year && filter.competitor),
+    enabled: Boolean(filter.competitor),
   });
 }

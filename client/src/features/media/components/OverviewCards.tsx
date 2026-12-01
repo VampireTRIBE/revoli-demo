@@ -15,7 +15,7 @@ export function OverviewCards({ data, history, selectedMonth, ga4, scopedSelecti
   const spend=selectedHistory?.spend;
   const cacForMonth=(m:number)=>{
     const h=matching(m), first=ga4Summary(m)?.firstTimePurchasers;
-    return !scopedSelection&&h?.spend!=null&&first!=null&&first>0?h.spend/first:null;
+    return !scopedSelection&&h?.completeSpendCoverage===true&&h.spend!=null&&first!=null&&first>0?h.spend/first:null;
   };
   const verifiedCac=selectedMonth?cacForMonth(selectedMonth):null;
   const prev=selectedMonth?matching(selectedMonth-1):undefined;
@@ -27,9 +27,9 @@ export function OverviewCards({ data, history, selectedMonth, ga4, scopedSelecti
   const itemRatio=siteAov==null&&itemBreakdown&&itemBreakdown.reportedPurchases>0?itemBreakdown.itemRevenueAed/itemBreakdown.reportedPurchases:null;
   const cacSeries=selectedMonth?Array.from({length:Math.min(8,selectedMonth)},(_,i)=>cacForMonth(selectedMonth-Math.min(8,selectedMonth)+i+1)):[];
   const missing:string[]=[];
-  if(verifiedCac==null) missing.push(scopedSelection?'Blended new-customer CAC requires site-wide spend and purchasers; clear brand/segment filters.':!selectedMonth?'Select a month to match spend and first-time purchasers for blended CAC.':spend==null?'Blended new-customer CAC requires the selected month’s ad-spend import.':'Blended new-customer CAC requires matching GA4 first-time purchasers.');
-  if(claimedCost==null) missing.push('Platform-claimed cost per conversion requires matching ad spend and a positive reported conversion count.');
-  if(siteAov==null) missing.push('Average order value requires reconciled site revenue and purchase data for this selection.');
+  if(verifiedCac==null) missing.push(scopedSelection?'Needs this month’s site-wide spend and purchasers. Clear the brand filter for blended CAC.':!selectedMonth?'Select a month to match spend and first-time purchasers for blended CAC.':spend==null?'Needs this month’s site-wide spend.':'Blended CAC requires complete Google and both Meta account spend for the full month and matching GA4 purchasers.');
+  if(claimedCost==null) missing.push('Platform cost needs matching spend and conversions.');
+  if(siteAov==null) missing.push('Order value needs reconciled revenue and purchases.');
   const hasCards=verifiedCac!=null||claimedCost!=null||siteAov!=null||itemRatio!=null;
   return <>
     {hasCards?<div className="reference-media-grid two media-cost-overview">
@@ -57,6 +57,6 @@ export function OverviewCards({ data, history, selectedMonth, ga4, scopedSelecti
         <div className="reference-kpi-detail">{formatAED(itemBreakdown.itemRevenueAed)} ÷ {formatNumber(itemBreakdown.reportedPurchases)} purchases. New + established visitor components, ALL BRANDS. Gross item revenue, not net revenue or verified order AOV. {!itemBreakdown.totalsConsistent?'Printed totals conflict with the components; ratio is provisional.':''}</div>
       </article>:null}
     </div>:null}
-    {missing.length?<AwaitingLine source={missing.join(' ')} owner="TBL / Media and site analytics teams"/>:null}
+    {missing.length?<AwaitingLine source={missing.join(' ')} owner="Media and site analytics teams"/>:null}
   </>;
 }

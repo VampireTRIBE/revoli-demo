@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import AdmZip from 'adm-zip';
 import path from 'node:path';
 import XLSX from 'xlsx';
 import { dateOnlyDifference } from '../calculations/competition-calculations.js';
@@ -60,6 +61,8 @@ export function parseEditCaptureTwo(file: string, config: CompetitionConfig): Co
       adText: null, clickDestination: null, language: null, screenshotRef: null, screenshot: null,
       campaignPlatform: field(row, 'Campaign platform (analyst)') || null,
       newSincePreviousCapture: newFlag === 'yes',
+      newCaptureState:newFlag==='yes'?'Yes':/^no/.test(newFlag)?'No-survivor':null,
+      capturedStartDate:startDate,adsInCluster:number(row,'Ads in cluster')??1,
       offerCode: field(row, 'Offer code') || null,
       celebrity: field(row, 'Celebrity') || null,
       sourceFile: path.basename(file), sourceSheet: 'Ad Register', sourceRow: index + 2,
@@ -75,6 +78,14 @@ export function parseEditCaptureTwo(file: string, config: CompetitionConfig): Co
     const ad = adsById.get(libraryId);
     const rowNumber = number(row, 'Row');
     const slot = number(row, 'Slot');
+    if (/^[a-z0-9_-]+\.png$/i.test(imageFile) && !existsSync(path.resolve(assetDirectory,imageFile))) {
+      const zipPath=path.join(path.dirname(file),'EDIT-Capture2-Thumbnails.zip');
+      if(existsSync(zipPath)) {
+        const archive=new AdmZip(zipPath);
+        const entries=archive.getEntries().filter(e=>!e.isDirectory&&!e.entryName.startsWith('__MACOSX/')&&path.basename(e.entryName)===imageFile);
+        if(entries.length===1&&entries[0]){const buffer=entries[0].getData();if(buffer.length&&buffer.length<12_000_000){mkdirSync(assetDirectory,{recursive:true});writeFileSync(path.join(assetDirectory,imageFile),buffer);}}
+      }
+    }
     if (!ad || !rowNumber || !slot || !/^[a-z0-9_-]+\.png$/i.test(imageFile) || !existsSync(path.resolve(assetDirectory, imageFile))) {
       throw new Error(`EDIT Capture 2 Gallery references missing ad or image: ${libraryId} / ${imageFile}`);
     }

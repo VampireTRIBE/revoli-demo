@@ -23,6 +23,8 @@ const platformSchema = new Schema(
     ...lineage,
     ...period,
     platform: { type: String, enum: ['Google Ads', 'Meta Ads'], required: true },
+    account: {type:String, enum:['Google','Rivoli Group','Hour Choice']},
+    fullMonthVerified: Boolean,
     brand: { type: String, required: true },
     segment: { type: String, required: true },
     spend: { type: Number, required: true },

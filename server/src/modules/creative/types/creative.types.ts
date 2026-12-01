@@ -158,6 +158,7 @@ export interface CreativeCoverageRecord {
 }
 
 export interface PreparedCreativePostMetric {
+  thumbnail?: string | null;
   postId: string;
   publishedAtDubai: string;
   year: number;
@@ -183,6 +184,8 @@ export interface PreparedCreativePostMetric {
 }
 
 export interface PreparedCreativeTopPost {
+  prose?: string | null;
+  thumbnail?: string | null;
   year: number;
   month: number;
   rank: number;
@@ -272,7 +275,7 @@ export interface CreativePeriodOption {
 export interface CreativeOptions {
   years: Array<{ year: number; months: CreativePeriodOption[] }>;
   brandYears?: Record<string, Array<{ year: number; months: CreativePeriodOption[] }>>;
-  brands: Array<{ id: string; label: string; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean }>;
+  brands: Array<{ id: string; label: string; clientId?: string; clientLabel?: string; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean }>;
   defaultSelection: { year: number; month: number; brand: string } | null;
   timezone: string;
 }
@@ -313,6 +316,8 @@ export interface CreativePreparedTopPostView extends PreparedCreativeTopPost {
 }
 
 export interface CreativeDashboard {
+  verifiedOctober?: import('../import/verified-october.js').VerifiedOctober | null;
+  souqTop3?: import('../import/souqs-top3.js').SouqTop3[];
   filter: Required<CreativeFilter>;
   periodLabel: string;
   partial: boolean;
@@ -321,6 +326,8 @@ export interface CreativeDashboard {
   scoringMode: CreativeScoringMode;
   creativeScore: null;
   brand: {
+    clientId?: string;
+    clientLabel?: string;
     id: string;
     label: string;
     account: string | null;

@@ -7,7 +7,7 @@ export async function connectDatabase(): Promise<boolean> {
     console.info('[database] connected');
     return true;
   } catch (error) {
-    console.warn('[database] unavailable; source-backed read mode enabled', error instanceof Error ? error.message : error);
+    console.warn('[database] unavailable; dashboard startup requires MongoDB', error instanceof Error ? error.message : error);
     return false;
   }
 }

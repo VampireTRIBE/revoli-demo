@@ -1,3 +1,33 @@
+# 27 November 2026 audit-fix release candidate (latest instructions)
+
+This update changes the persisted import format. **Reimport is required even if the November 26 database is already populated.** Do not delete your MongoDB database. Stop the server, configure `server/.env`, and run from the repository root:
+
+```bash
+npm ci
+npm run import:data --workspace server
+npm run build --workspace server
+npm run build --workspace client
+npm test
+npm run lint
+npm run dev
+```
+
+Use a MongoDB replica set or Atlas for transactional Media uploads. Production uploads require a separate `MEDIA_IMPORT_KEY` (at least 16 characters; use a random 32+ character secret). To enable the shared dashboard login set `DASHBOARD_PASSWORD` (12+ characters) and `DASHBOARD_SESSION_SECRET` (random 32+ characters) on the server. Configure HTTPS and the exact frontend origin. This is a shared POC gate, not per-client access control. Never embed secrets in client environment variables or commit `.env`.
+
+For verified Media coverage, the parser recognizes explicit Account and Full month verified columns. Google, Rivoli Group and Hour Choice must all have verified complete-month rows. The pending client export format still needs reconciliation; no existing partial spend is promoted to complete.
+
+See [audit-fix report](docs/NOV27_AUDIT_FIXES_REPORT.md) for implemented fixes, source-level checks and remaining gaps. Full dependency installation, semantic compilation and runtime acceptance are **not verified**. Older historical instructions below are preserved as documentation, not the current deployment procedure.
+
+---
+
+# 26 November 2026 implementation update
+
+Important: this revision requires MongoDB and an explicit initial import. The old instructions below describing automatic spreadsheet fallback are superseded. Import/build/browser integration is not certified; see [implementation report](docs/NOV26_IMPLEMENTATION_REPORT.md).
+
+From the repo root: `npm ci`, configure `server/.env` using `.env.example`, then `npm run import:data --workspace server`, then `npm run dev`. Use a MongoDB replica set for the existing upload transaction path. For production, run both workspace builds and tests before deploying, publish the manifest with the production URI, then start the backend. Do not commit credentials. Re-import and restart after new workbook deliveries. Approved gallery assets are bundled in server/data/competition-assets.
+
+---
+
 > **Spreadsheet folder reorganization (24 Nov 2026):** All 19 Excel workbooks and 61 CSV data files are now grouped by dashboard category under `spreadsheets data/`. See [`spreadsheets data/README.md`](spreadsheets%20data/README.md) for the new paths, archived copies, and missing source destinations. Existing Node/Express/npm workspace structure is unchanged.
 
 # November 23, 2026 source update
@@ -377,3 +407,10 @@ Run `npm run verify:campaign-objectives` for targeted calculation regression che
 ### Creative brands and Union Coop Media reference
 
 `npm run verify:brand-reference` runs the actual CSV parser and account aggregation checks. Creative Account / content exposes supplied source metrics for Bahar, Jubair and Pocari; Pocari Paid remains separate. Haraj and Jubail await identity-matched data. Union Coop Media is available via the Media client selector and has the four-section reference layout, with spend and reach awaiting their imports. See `docs/CREATIVE_BRANDS_UNION_COOP_MEDIA_UPDATE.md` for scope and limitations.
+
+### 27 November visual follow-up
+
+Contrast and responsive Creative filters were corrected; selected CSS surfaces passed browser fixture checks. The feedback audit is in `docs/NOV27_IMPLEMENTATION_REPORT.md`. No MongoDB schema or import workflow changed; if your existing database already contains the November manifest, no reimport is needed for this visual-only release. For a new database run `npm run import:data --workspace server` before starting. Full production compilation still requires verification with installed dependencies.
+
+## Latest PPT corrections (27 November)
+See `docs/NOV27_PPT_REMAINING_FIXES.md` for the updated implementation, supported optional import fields, test results and remaining limitations. Reimport data before running this release.

@@ -1,3 +1,4 @@
+import { parseCsv, tableRecords } from '../../creative/import/csv-parser.js';
 import path from 'node:path';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import AdmZip from 'adm-zip';
@@ -90,12 +91,34 @@ function assetEntries(book:XLSX.WorkBook,sourceFile:string,config:CompetitionCon
   return {gallery,screenshots:gallery.map((g)=>({ref:g.thumbnailFile,assetFile:g.thumbnailFile,assetUrl:g.assetUrl,libraryIds:[g.libraryId],multiAd:false,associationVerified:true}))};
 }
 /** Only a clearly labelled reported population is loaded; sample size is separate. */
+function loadIndexedGallery(file:string,config:CompetitionConfig,captureDate:string) {
+  const archivePaths=readdirSync(path.dirname(file)).filter(name=>/gallery.*\.zip$/i.test(name)&&captureFromFilename(name)===captureDate);
+  return archivePaths.flatMap(name=>{
+  const archive=new AdmZip(path.join(path.dirname(file),name));
+  const index=archive.getEntry('index.csv');
+  if(!index)throw new Error('Supplied competitor gallery index.csv missing');
+  const records=tableRecords(parseCsv(index.getData().toString('utf8').replace(/^\uFEFF/,'')));
+  return records.filter(r=>r.Brand===config.label&&isoDate(r.Capture??'')===captureDate).map(r=>{
+    const assetFile=r.File??'';
+    if(!/^[a-z0-9_-]+\.png$/i.test(assetFile))throw new Error('Unsafe gallery filename');
+    const entry=archive.getEntry(assetFile);
+    if(!entry||entry.isDirectory)throw new Error(`Supplied gallery file missing: ${assetFile}`);
+    const buffer=entry.getData();
+    if(!buffer.length||buffer.length>12_000_000)throw new Error(`Invalid gallery image: ${assetFile}`);
+    const directory=path.resolve(resolveCompetitionAssetDirectory(),config.id,captureDate);
+    mkdirSync(directory,{recursive:true});writeFileSync(path.join(directory,assetFile),buffer);
+    // The CSV approves a gallery card, not a specific Library ID. Do not guess.
+    return {ref:r['Theme / caption']??assetFile,assetFile,assetUrl:`/competition/assets/${config.id}/${captureDate}/${assetFile}`,libraryIds:[] as string[],multiAd:false,associationVerified:true};
+  });
+  });
+}
 function reportedPopulation(book:XLSX.WorkBook):number|null {
   const sheetName=book.SheetNames.find((name)=>/read\s*me|readme/i.test(name));
   const sheet=sheetName?book.Sheets[sheetName]:undefined;
   if(!sheet)return null;
   const cells=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:false}).flat().map(text).join(' ');
   const expressions=[
+    /transparency center reports\s*[~≈]\s*(\d[\d,]*)\s+ads/i,
     /(?:google|transparency\s+center)\s+reports?\s*(?:approximately|about|around)?\s*[~≈]?\s*(\d[\d,]*)\s+ads/i,
     /reported\s+(?:ads|total|population|count)\s*[:=]?\s*[~≈]?\s*(\d[\d,]*)/i,
     /[~≈]\s*(\d[\d,]*)\s+reported\s+(?:ads|creatives)/i,
@@ -110,7 +133,7 @@ function signedHighlights(book:XLSX.WorkBook,config:CompetitionConfig):string[] 
     const brand=get(r,'Brand','Competitor','Client');
     const flag=get(r,'Signed','Signed flag','Approved','Status');
     const sentence=get(r,'Sentence','Highlight','Bullet','Text');
-    if(!sentence||!['yes','signed','approved','true','1'].includes(flag.toLowerCase()))return [];
+    if(!sentence||flag.toLowerCase()!=='yes')return [];
     if(brand&&!`${config.label} ${config.metaPage} ${config.clientLabel}`.toLowerCase().includes(brand.toLowerCase())&&!brand.toLowerCase().includes(config.label.toLowerCase()))return [];
     return [sentence];
   });
@@ -144,7 +167,7 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
       channel=rowChannel;
       const rowDate:string=isoDate(get(r,'Capture date','Capture Date'))??captureDate;
       const format=get(r,'Format','Ad format','Type');
-      const page=get(r,'Competitor / Meta page','Competitor','Meta page');
+      const page=get(r,'Meta page','Competitor / Meta page','Competitor');
       if(page&&!`${config.label} ${config.metaPage} ${config.id}`.toLowerCase().includes(page.toLowerCase())&&!page.toLowerCase().includes(config.label.toLowerCase())){
         if(/carrefour|lulu|edit/i.test(page))continue;
       }
@@ -169,11 +192,14 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
         theme:theme||null,themeGroup:groupCompetitionTheme(config,theme||null),featuredBrandProduct:get(r,'Featured brand / product','Brand','Product')||null,
         adText:get(r,'Ad text (short)','Creative / copy (short)','Ad text')||null,clickDestination:safeDestination(get(r,'Click destination','Destination')),language:get(r,'Language')||null,
         screenshotRef:get(r,'Screenshot ref','Screenshot batch','Shot')||null,screenshot:null,payerVerified:get(r,'Payer (verified)','Verified payer')||null,
+        capturedStartDate:start,adsInCluster:rowChannel==='Meta'?(numeric(get(r,'Ads in cluster'))??1):null,
+        newCaptureState:!hasCapturedId?null:/^yes$/i.test(newFlag)?'Yes':/^no(?:[- ]survivor)?$/i.test(newFlag)?'No-survivor':null,
         newSincePreviousCapture:hasCapturedId && /^yes$/i.test(newFlag),sourceFile:filename,sourceSheet:sheetName,sourceRow:index+2});
     }
     if(!observations.length)continue;
     if(observations.some((r)=>r.channel!==channel))throw new Error(`Mixed Google/Meta rows in V2 register ${sheetName}; separate channel-specific register sheets required.`);
     const {gallery,screenshots}=assetEntries(book,file,config,captureDate,observations,channel);
+    if(channel==='Meta'&&config.clientId==='union-coop') screenshots.push(...loadIndexedGallery(file,config,captureDate));
     const importedThemeMix:MixRow[]=[];
     const themeSheet=book.SheetNames.find((name)=>/theme mix/i.test(name));
     if(themeSheet){

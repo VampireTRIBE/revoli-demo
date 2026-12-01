@@ -1,0 +1,8 @@
+import { ApprovedAssetImage } from '../../../components/ApprovedAssetImage';
+import { AwaitingLine } from '../../../components/v2/Reporting';
+import { http } from '../../../api/http';
+export interface ApprovedContentCard { rank:number; platform:string; date:string; format:string; description:string; metrics:string; factors:string; prose?:string|null; thumbnail?:string|null; sourceUrl?:string|null; }
+export function ApprovedTopContent({items}:{items:ApprovedContentCard[]}) {
+ if(!items.length)return <AwaitingLine status="not supplied" source="Approved monthly Top 3 records" owner="Creative team"/>;
+ return <><div className="creative-top-three">{items.map(r=><article className="creative-card creative-top-card" key={`${r.rank}-${r.platform}-${r.date}`}>{r.thumbnail?<div className="creative-top-image"><ApprovedAssetImage src={r.thumbnail.startsWith('/creative/assets/')?http.getUri({url:r.thumbnail}):r.thumbnail} alt="Approved creative" loading="lazy"/></div>:null}<div className="creative-top-meta"><span>#{r.rank} · {r.platform} · {r.date} · {r.format}</span><h3>{r.description}</h3><p>{r.metrics}</p><p>Imported factors: {r.factors}</p>{r.prose?<p>{r.prose}</p>:null}{r.sourceUrl&&/^https:\/\//i.test(r.sourceUrl)?<a href={r.sourceUrl} target="_blank" rel="noopener noreferrer">View source post</a>:null}</div></article>)}</div><p className="creative-support">Imported factors are source fields, not an analyst verdict. Editorial prose is displayed only after explicit approval.</p>{items.some(r=>!r.thumbnail)?<AwaitingLine status="not supplied" source="Approved Top 3 thumbnails" owner="Creative team"/>:null}</>;
+}

@@ -1,3 +1,6 @@
+import { matchesCompetitionHighlight } from './highlight-scope.js';
+import { getTblReads } from '../../reads/services/reads.service.js';
+import { importedData } from '../../../config/imported-data.js';
 import { activeObservations, averageDays, firstObserved, mixBy, noLongerObserved } from '../calculations/competition-calculations.js';
 import { competitionConfigs, COMPETITION_SOURCE_LABEL } from '../config/competition.config.js';
 import { parseCompetitionSources } from '../import/competition-source-parser.js';
@@ -13,8 +16,7 @@ import type {
 let sourceCache: CompetitionSourceDataset | null = null;
 
 export function competitionSourceDataset(): CompetitionSourceDataset {
-  sourceCache ??= parseCompetitionSources();
-  return sourceCache;
+  return importedData('competition',()=>{sourceCache ??= parseCompetitionSources();return sourceCache;});
 }
 
 export function clearCompetitionSourceCache(): void {
@@ -91,11 +93,16 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
   const year = filter.year ?? Number(latestCompetitorCapture?.captureDate.slice(0, 4) ?? defaults?.year ?? new Date().getUTCFullYear());
   const month = filter.month ?? Number(latestCompetitorCapture?.captureDate.slice(5, 7) ?? defaults?.month ?? 1);
   const reportingPrefix = `${year}-${String(month).padStart(2, '0')}-`;
-  const matchingCaptures = allCompetitorCaptures.filter((capture) => capture.captureDate.startsWith(reportingPrefix));
   const selectedCapture = filter.captureDate
     ? allCompetitorCaptures.find((capture) => capture.captureDate === filter.captureDate)
-    : matchingCaptures.at(-1) ?? latestCompetitorCapture;
+    : latestCompetitorCapture;
+  const expectedFiles=selectedCompetitor.clientId==='rivoli-shop'?(selectedChannel==='Google'?[['2026-11-18','EDIT-Google-Capture1-18Nov2026.xlsx']]:[['2026-10-01','Competition-Capture-EDIT-Byedit-01-Oct-2026.xlsx'],['2026-11-03','EDIT-AdLibrary-Capture2-03Nov2026.xlsx']]):[['2026-10-01','Competition-Capture-UnionCoop-Carrefour-LuLu-01-Oct-2026.xlsx'],['2026-11-18','Competition-Capture-UnionCoop-Carrefour-LuLu-18-Nov-2026.xlsx']];
+  const relevant=expectedFiles.filter(([date])=>!filter.captureDate||date===filter.captureDate);
+  const sourceStatus:NonNullable<CompetitionDashboard['sourceStatus']>=selectedCapture?'loaded':!dataset.suppliedFiles?'unverified':relevant.some(([,file])=>file&&dataset.suppliedFiles?.includes(file))?'supplied, not loaded':'not supplied';
+  const expectedGallery=selectedCapture?.captureDate==='2026-11-18'&&selectedCompetitor.clientId==='union-coop'?'UnionCoop-Competitor-Gallery-18Nov2026.zip':selectedCapture?.captureDate==='2026-11-03'&&selectedCompetitor.clientId==='rivoli-shop'?'EDIT-Capture2-Thumbnails.zip':null;
+  const galleryStatus:NonNullable<CompetitionDashboard['galleryStatus']>=(selectedCapture?.screenshots.length||selectedCapture?.gallery?.length)?'loaded':!dataset.suppliedFiles?'unverified':expectedGallery&&dataset.suppliedFiles.includes(expectedGallery)?'supplied, not loaded':'not supplied';
   const base = {
+    sourceStatus,galleryStatus,
     sourceLabel: selectedChannel === 'Google' ? 'Source: Google Ads Transparency Center. Activity, not spend.' : COMPETITION_SOURCE_LABEL,
     channel: selectedChannel,
     sample: null as CompetitionDashboard['sample'],
@@ -111,7 +118,7 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
     },
     capture: {
       date: selectedCapture?.captureDate ?? null,
-      availableDates: matchingCaptures.map((capture) => capture.captureDate).reverse(),
+      availableDates: allCompetitorCaptures.map((capture) => capture.captureDate).reverse(),
       allAvailableDates: allCompetitorCaptures.map((capture) => capture.captureDate).reverse(),
       matchesReportingPeriod: selectedCapture?.captureDate.startsWith(reportingPrefix) ?? false,
       sourceFile: selectedCapture?.sourceFile ?? null,
@@ -132,20 +139,24 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
         activeAds: activeObservations(capture).length,
       }))
     : null;
-  const selectedPeriodPrefix = reportingPrefix;
+  const selectedPeriodPrefix = selectedCapture.captureDate.slice(0,7)+'-';
   const launchCounts = new Map<string, number>();
   for (const row of active) {
     if (row.startDateAvailable === false) continue; // Google overview has no per-ad start date.
     launchCounts.set(row.startDate, (launchCounts.get(row.startDate) ?? 0) + 1);
   }
 
+  const captureYear=Number(selectedCapture.captureDate.slice(0,4));
+  const captureMonth=Number(selectedCapture.captureDate.slice(5,7));
+  const approved=getTblReads(selectedCompetitor.clientId==='rivoli-shop'?'Rivoli':'Union Coop','Competition',captureYear,captureMonth).sectionReads.filter(r=>matchesCompetitionHighlight(r,selectedCompetitor.id,selectedChannel,selectedCapture.captureDate)).map(r=>r.bullet);
   return {
     ...base,
     available: true,
     availabilityMessage: null,
     sample: { logged: selectedCapture.observations.length, reported: selectedCapture.reportedPopulation ?? null, sampleOnly: selectedChannel === 'Google' },
-    signedHighlights: selectedCapture.highlights ?? [],
+    signedHighlights: [...new Set([...approved,...(selectedCapture.highlights??[])])].slice(0,3),
     captureDeltaNote: selectedCapture.captureDeltaNote,
+    captureComparison: (()=>{const ids=new Set(selectedCapture.observations.filter(r=>r.libraryIdAvailable!==false).map(r=>r.libraryId));const old=previous?new Set(previous.observations.filter(r=>r.libraryIdAvailable!==false).map(r=>r.libraryId)):null;return {readableIds:ids.size,unreadableIds:selectedCapture.observations.filter(r=>r.libraryIdAvailable===false).length,survivors:old?[...ids].filter(id=>old.has(id)).length:null,previousReadableIds:old?.size??null};})(),
     capture: { ...base.capture, firstCapture: earlier.length === 0 },
     activity: {
       activeAds: active.length,
@@ -170,7 +181,7 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
     formatMix: mixBy(active, (row) => row.formatGroup),
     languageMix: mixBy(active, (row) => row.language),
     themeMix: selectedCapture.importedThemeMix ?? mixBy(active, (row) => row.themeGroup),
-    observations: [...active].sort((left, right) => right.startDate.localeCompare(left.startDate) || left.libraryId.localeCompare(right.libraryId)),
+    observations: [...selectedCapture.observations].sort((left, right) => right.startDate.localeCompare(left.startDate) || left.libraryId.localeCompare(right.libraryId)),
     screenshots: selectedCapture.screenshots,
     audit: selectedCapture.audit,
     historyNote: selectedChannel === 'Google' ? 'Google capture is a logged sample. Missing Library IDs cannot be used to establish ad churn or survival.' : earlier.length

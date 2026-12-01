@@ -1,3 +1,4 @@
+import { ApprovedAssetImage } from '../../../components/ApprovedAssetImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Campaign, MediaFilter } from '../../../types/media';
 import { useCampaigns } from '../hooks/use-media-data';
@@ -16,7 +17,7 @@ const costCurrency = (value: number) => new Intl.NumberFormat('en-AE', { style: 
 function CampaignThumbnail({ row }: { row: Campaign }) {
   const [failed, setFailed] = useState(false);
   if (!row.thumbnailFile || failed) return <span className="v2-campaign-image-missing" title="Approved thumbnail not supplied or unavailable" aria-label="Approved thumbnail unavailable">n/a</span>;
-  return <img className="v2-campaign-thumbnail" src={http.getUri({ url: `/media/campaign-thumbnails/${encodeURIComponent(row.thumbnailFile)}` })} alt={`Approved creative: ${row.shortName ?? row.campaign}`} loading="lazy" onError={() => setFailed(true)} />;
+  return <ApprovedAssetImage className="v2-campaign-thumbnail" src={http.getUri({ url: `/media/campaign-thumbnails/${encodeURIComponent(row.thumbnailFile)}` })} alt={`Approved creative: ${row.shortName ?? row.campaign}`} loading="lazy" onError={() => setFailed(true)} />;
 }
 
 function CampaignTable({ rows }: { rows: Campaign[] }) {
@@ -52,7 +53,7 @@ function ObjectiveBucket({category,rows}:{category:Objective;rows:Campaign[]}) {
   return <div className="v2-campaign-objective-bucket">
     <h3>{category === 'Not supplied' ? 'Objective not supplied' : category} · {rows.length} campaigns</h3>
     {ranked.map(group => <div key={group.label} className="media-campaign-results"><b>{group.label} · lowest cost first</b><CampaignTable rows={group.rows.slice(0, 5)}/></div>)}
-    {unranked.length ? <><AwaitingLine source={category === 'Not supplied' ? 'The import does not specify an approved objective. These campaigns remain unranked.' : `${unranked.length} campaign(s) have no comparable result denominator and remain unranked.`} owner="Media team"/><CampaignTable rows={unranked.slice(0, 10)}/></> : null}
+    {unranked.length ? <>{category!=='Not supplied'?<p>{unranked.length} campaigns have no comparable denominator; unranked.</p>:null}<CampaignTable rows={unranked.slice(0, 10)}/></> : null}
   </div>;
 }
 
@@ -79,8 +80,7 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
   const monthly = useCampaigns(filter, extras);
   const yearFilter = useMemo<MediaFilter>(() => ({...filter,month:undefined}),[filter]);
   const sourceRegister = useCampaigns(yearFilter, extras);
-  const autoSourceRegister = Boolean(filter.month && monthly.isSuccess && !monthly.data.campaigns.length && sourceRegister.data?.campaigns.length);
-  const usingSourceRegister=Boolean(filter.month&&(showYearRegister||autoSourceRegister));
+  const usingSourceRegister=Boolean(filter.month&&showYearRegister);
   const campaigns=usingSourceRegister?sourceRegister:monthly;
   const rows = useMemo(() => campaigns.data?.campaigns ?? [], [campaigns.data]);
   const availableObjectives = useMemo(() => new Set(rows.map(objective)), [rows]);
@@ -96,7 +96,7 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
       .toLowerCase().includes(search.trim().toLowerCase()));
 
   const label = usingSourceRegister
-    ? `${platform === 'Meta Ads' ? 'Jan 1–Sep 10' : 'Available months in'} ${filter.year ?? 2026} · source register (not selected-month results)`
+    ? `Available source periods in ${filter.year ?? 2026} · source register (not selected-month results)`
     : filter.month ? `Selected month: ${new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(Date.UTC(filter.year ?? 2026, filter.month - 1, 1)))} ${filter.year ?? 2026}`
       : `All available months${filter.year ? ` · ${filter.year}` : ''}`;
 
@@ -116,12 +116,13 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
         {!rows.length ? <option value="Not supplied">No imported campaigns</option> : null}
       </select></label>
     </div>
-    <p className="v2-section-definition" role="status">{label}</p>{autoSourceRegister?<p className="v2-section-definition">No campaigns were imported for the selected month. Showing the available source register with the same brand and segment filters, not the selected month.</p>:null}
-    {showYearRegister && !autoSourceRegister ? <button type="button" className="media-see-all" onClick={() => setShowYearRegister(false)}>Return to selected month</button> : null}
+    <p className="v2-section-definition" role="status">{label}</p>
+    {showYearRegister ? <button type="button" className="media-see-all" onClick={() => setShowYearRegister(false)}>Return to selected month</button> : null}
     {campaigns.isLoading ? <LoadingSkeleton /> : campaigns.isError ? <ErrorState message="Campaign API failed. Check the Express server and /api/v1/media/campaigns endpoint." /> : rows.length ? <>
       <p className="v2-section-definition">Objectives come from an explicit Objective column or the source-defined Meta stage. Rankings use one platform, objective and result definition at a time.</p>
+      {rows.some(row=>objective(row)==='Not supplied')?<AwaitingLine source={`${rows.filter(row=>objective(row)==='Not supplied').length} campaigns awaiting objective mapping · unranked`} owner="Media team"/>:null}
       {objectives.filter(item => availableObjectives.has(item) && (activeObjective === 'All' || activeObjective === item)).map(item => <ObjectiveBucket key={item} category={item} rows={rows.filter(row => objective(row) === item)}/>)}
-      {platform === 'Meta Ads' && (usingSourceRegister || !filter.month) ? <p className="v2-section-definition">Meta Campaign Brand Map covers Jan 1–Sep 10, 2026 (September partial). Zero-spend rows are retained as supplied. These totals are not selected-month results.</p> : null}
+      {platform === 'Meta Ads' && (usingSourceRegister || !filter.month) ? <p className="v2-section-definition">Imported Meta register. Zero-spend rows are retained as supplied. These totals are not selected-month results.</p> : null}
       <button type="button" className="media-see-all" onClick={() => dialog.current?.showModal()}>See all {activeObjective === 'All' ? '' : `${activeObjective} `}campaigns ({rows.filter(row => activeObjective === 'All' || objective(row) === activeObjective).length})</button>
       <dialog ref={dialog} className="media-comp-register-dialog" aria-label="Complete campaign register" onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
         <div className="media-comp-register-content"><div className="media-comp-register-heading"><h2>Campaign register · {fullFiltered.length} of {rows.length}</h2><button type="button" onClick={() => dialog.current?.close()} aria-label="Close campaign register">Close ×</button></div>
@@ -132,11 +133,9 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
         </div>
       </dialog>
     </> : <>
-      <AwaitingLine source={platform === 'Meta Ads' && filter.month && !showYearRegister
-        ? 'The Meta import provides Jan-Sep campaign totals, not campaign rows for the selected month.'
-        : 'No campaign rows are available from this source for the selected reporting window.'} owner="Media team" />
+      <AwaitingLine source={'No campaign rows are available from this source for the selected reporting window.'} owner="Media team" />
       {filter.month && !usingSourceRegister ? <button type="button" className="media-see-all" onClick={() => setShowYearRegister(true)}>
-        View available {filter.year ?? 2026} source register (different reporting window)
+        View source register
       </button> : null}
     </>}
     {rows.some((row) => !row.thumbnailFile) ? <p className="media-comp-muted">Creative thumbnails require matching approved Campaign Metadata entries and image files.</p> : null}

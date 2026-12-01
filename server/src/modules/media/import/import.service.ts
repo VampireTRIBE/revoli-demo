@@ -11,7 +11,7 @@ import { parseMediaSources } from './source-parser.js';
 import { reconcileImport } from './reconciliation.js';
 
 export async function importMediaPackage(file: Express.Multer.File, replaceExisting: boolean) {
-  if (!databaseReady()) throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'MongoDB is required to complete an import. The dashboard remains available in source-backed read mode.');
+  if (!databaseReady()) throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'MongoDB is required to complete an import.');
   const directory = mkdtempSync(join(tmpdir(), 'bizcom-media-import-'));
   console.info('[media-import] upload started', { name: file.originalname, size: file.size });
   try {
@@ -39,13 +39,14 @@ export async function importMediaPackage(file: Express.Multer.File, replaceExist
     }
 
     const session = await mongoose.startSession();
-    const batchId = dataset.platforms[0]?.batchId ?? `batch-${randomUUID()}`;
+    const batchId = `batch-${randomUUID()}`;
+    for (const row of [...dataset.platforms,...dataset.site,...dataset.campaigns,...dataset.organic])row.batchId=batchId;
     const status = warnings.length ? 'COMPLETED_WITH_WARNINGS' : 'COMPLETED';
     try {
       await session.withTransaction(async () => {
         if (duplicates.length) {
           console.info('[media-import] period replacement started', { periodKeys: duplicates });
-          await removePeriods(duplicates, session);
+          await removePeriods(duplicates, session, dataset);
         }
         await persistDataset(dataset, {
           batchId,
@@ -108,10 +109,7 @@ function materializeFiles(file: Express.Multer.File, directory: string): string[
 function validateDataset(dataset: ReturnType<typeof parseMediaSources>): string[] {
   const errors: string[] = [];
   if (!dataset.periods.length) errors.push('No valid reporting periods were detected.');
-  if (!dataset.platforms.some((row) => row.platform === 'Google Ads')) errors.push('Google Brand x Month data is missing.');
-  if (!dataset.platforms.some((row) => row.platform === 'Meta Ads')) errors.push('Meta Brand x Month (spend) data is missing.');
-  if (!dataset.site.length) errors.push('Reconciled monthly site funnel data is missing.');
-  if (!dataset.organic.length) errors.push('Organic Brand x Month data is missing.');
+  if (!dataset.platforms.length&&!dataset.site.length&&!dataset.organic.length&&!dataset.campaigns.length) errors.push('No recognized performance rows were found.');
   if (dataset.platforms.some((row) => row.spend < 0)) errors.push('Negative advertising spend was detected.');
   return errors;
 }

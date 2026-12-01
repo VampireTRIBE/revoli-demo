@@ -1,0 +1,9 @@
+1440 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+1024 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+768 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+600 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+390 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+320 minimum contrast 6.19 collision False text clip False viewport overflow False low contrast {}
+Long no-verified-data month label fits at 390px
+reference-media-page light highlight and badge / dark heading colors passed
+consumer-page light highlight and badge / dark heading colors passed

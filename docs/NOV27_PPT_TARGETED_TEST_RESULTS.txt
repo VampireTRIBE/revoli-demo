@@ -1,0 +1,11 @@
+PASS Highlights source-cell adapter: 27 private rows, 26 approved, correct period and no private metadata
+PASS Verified monthly Creative source-cell adapter: 5 platforms, AED 89,204, 3 Top Content; disputed prose withheld
+PASS unsigned Souqs placeholders excluded
+PASS period isolation
+PASS revised campaign values take precedence
+PASS explicit competition date/channel/competitor scope
+PASS section-specific Highlights not truncated by hero limit
+PASS strict spend coverage gate
+PASS access middleware with mock request/response
+
+Production build: blocked by missing npm dependencies. Campaign-objective regression: PASS.

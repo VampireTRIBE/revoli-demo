@@ -1,3 +1,4 @@
+import { importedData } from '../../../config/imported-data.js';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import XLSX from 'xlsx';
@@ -148,7 +149,10 @@ export function parseCleoWorkbook(filePath: string): CleoSnapshot {
   };
 }
 
-export function listCleoSnapshots(directory = resolveCleoDirectory()): CleoSnapshot[] {
+export function listCleoSnapshots(directory?:string): CleoSnapshot[] {
+  return importedData('cleo',()=>parseCleoSnapshots(directory??resolveCleoDirectory()));
+}
+function parseCleoSnapshots(directory:string):CleoSnapshot[] {
   const fileNames = readdirSync(directory).filter((name) => SOURCE_PATTERN.test(name)).sort();
   const snapshots = fileNames.map((file) => parseCleoWorkbook(resolve(directory, file)));
   const byCapture = new Map<string, CleoSnapshot>();

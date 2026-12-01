@@ -61,6 +61,9 @@ export interface CompetitionObservation {
   screenshot: CompetitionScreenshot | null;
   campaignPlatform?: string | null;
   newSincePreviousCapture?: boolean;
+  newCaptureState?: "Yes" | "No-survivor" | null;
+  adsInCluster?: number | null;
+  capturedStartDate?: string | null;
   offerCode?: string | null;
   celebrity?: string | null;
   channel?: 'Meta' | 'Google';
@@ -89,6 +92,7 @@ export interface CompetitionCapture {
   importedThemeMix?: MixRow[];
   launchesSincePreviousCapture?: number;
   captureDeltaNote?: string;
+  captureComparison?: {readableIds:number;unreadableIds:number;survivors:number|null;previousReadableIds:number|null};
   audit: {
     sourceRows: number;
     acceptedRows: number;
@@ -103,6 +107,7 @@ export interface CompetitionCapture {
 
 export interface CompetitionSourceDataset {
   captures: CompetitionCapture[];
+  suppliedFiles?: string[];
 }
 
 export interface CompetitionFilter {
@@ -135,6 +140,8 @@ export interface CompetitionOptions {
 export interface CompetitionDashboard {
   available: boolean;
   availabilityMessage: 'Data not received' | null;
+  sourceStatus?: 'loaded'|'not supplied'|'supplied, not loaded'|'unverified';
+  galleryStatus?: 'loaded'|'not supplied'|'supplied, not loaded'|'unverified';
   sourceLabel: string;
   channel: 'Meta' | 'Google';
   sample: { logged: number; reported: number | null; sampleOnly: boolean } | null;
@@ -182,4 +189,5 @@ export interface CompetitionDashboard {
   audit: CompetitionCapture['audit'] | null;
   historyNote: string;
   captureDeltaNote?: string;
+  captureComparison?: {readableIds:number;unreadableIds:number;survivors:number|null;previousReadableIds:number|null};
 }

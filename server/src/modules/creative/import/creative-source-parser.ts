@@ -17,6 +17,7 @@ import type {
   PreparedCreativeTopPost,
 } from '../types/creative.types.js';
 import { decodeCsv, nullableNumber, parseCsv, repairMojibake, tableRecords } from './csv-parser.js';
+import { approvedThumbnail } from './approved-assets.js';
 import { parseSouqSources } from './souq-source-parser.js';
 
 const comparedFields = [
@@ -150,6 +151,7 @@ function parsePreparedCreativeImport(directory: string): PreparedCreativeImport 
       theme: text(row.Theme) || 'Untagged',
       caption: text(row['Caption (first 90 chars)']) || null,
       sourceFile: creativePreparedImportSource,
+      thumbnail: approvedThumbnail(resolve(directory,creativePreparedImportSource),'union-coop',`${period.year}-${String(period.month).padStart(2,'0')}`,row['Thumbnail file']),
       sourceSheet: 'Post Metrics (import)',
     };
   }).filter((row) => row.postId);
@@ -173,6 +175,8 @@ function parsePreparedCreativeImport(directory: string): PreparedCreativeImport 
       theme: text(row.Theme) || 'Untagged',
       caption: text(row['Caption (first 90 chars)']) || null,
       sourceFile: creativePreparedImportSource,
+      prose: text(row.Signed ?? row['Signed (YES/NO)']).toUpperCase()==='YES' && typeof row['Why it worked (signed)']==='string' ? row['Why it worked (signed)'] : null,
+      thumbnail: approvedThumbnail(resolve(directory,creativePreparedImportSource),'union-coop',`${period.year}-${String(period.month).padStart(2,'0')}`,row['Thumbnail file']),
       sourceSheet: 'Why It Worked - Monthly Top 3',
     };
   }).filter((row) => row.postId);

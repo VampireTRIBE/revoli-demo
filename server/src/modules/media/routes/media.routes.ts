@@ -2,6 +2,7 @@ import { Router, static as serveStatic } from 'express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import multer from 'multer';
+import { requireImportOperator } from '../../../middleware/dashboard-access.js';
 import { env } from '../../../config/env.js';
 import * as controller from '../controllers/media.controller.js';
 
@@ -30,6 +31,6 @@ router.get('/organic-demand', controller.organicDemand);
 router.get('/audit/calculations/platform-cac', controller.calculationAudit);
 router.get('/imports', controller.imports);
 router.get('/imports/:batchId', controller.importById);
-router.post('/import', upload.single('package'), controller.createImport);
+router.post('/import', requireImportOperator, upload.single('package'), controller.createImport);
 
 export { router as mediaRouter };

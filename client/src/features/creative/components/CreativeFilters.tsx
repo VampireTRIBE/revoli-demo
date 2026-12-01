@@ -9,6 +9,7 @@ interface Props {
 }
 
 export function CreativeFilters({ options, year, month, brand, onChange }: Props) {
+  const isSouq=(entry:CreativeOptions["brands"][number])=>(entry.clientId??(entry.id.startsWith("souq-")?"souqs":entry.id))==="souqs";
   const availableYears = options.brandYears?.[brand ?? ''] ?? options.years;
   const months = availableYears.find((entry) => entry.year === year)?.months ?? [];
   return <div className="creative-filters period-filters" aria-label="Creative reporting filters">
@@ -19,7 +20,8 @@ export function CreativeFilters({ options, year, month, brand, onChange }: Props
       {months.map((entry) => <option value={entry.month} key={entry.month}>{entry.label}{entry.partial ? ' (partial)' : ''}</option>)}
     </select></label>
     <label><span>Brand</span><select value={brand ?? ''} onChange={(event) => onChange({ brand: event.target.value })}>
-      {options.brands.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}
+      {options.brands.filter(entry=>!isSouq(entry)).map(entry=><option value={entry.id} key={entry.id}>{entry.label}</option>)}
+      <optgroup label="Souqs">{options.brands.filter(entry=>isSouq(entry)).map(entry=><option value={entry.id} key={entry.id}>{entry.label}</option>)}</optgroup>
     </select></label>
   </div>;
 }

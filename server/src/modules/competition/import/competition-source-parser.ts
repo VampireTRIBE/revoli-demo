@@ -54,7 +54,7 @@ export function parseCompetitionSources(): CompetitionSourceDataset {
       continue;
     }
     const filename = path.basename(file);
-    if (/^EDIT-Google-Capture\d+-/i.test(filename)) {
+    if (/^EDIT-(?:Google|AdLibrary)-Capture\d+-/i.test(filename)) {
       const edit = competitionConfigs.find((config) => config.id === 'edit-by-ahmed-seddiqi');
       if (edit) captures.push(...parseCompetitionCaptureV2(file,edit));
       continue;
@@ -94,7 +94,7 @@ export function parseCompetitionSources(): CompetitionSourceDataset {
     }
   }
 
-  return { captures: captures.sort((left, right) => left.captureDate.localeCompare(right.captureDate)) };
+  return { suppliedFiles: listFiles(sourceDirectory).map(file=>path.basename(file)), captures: captures.sort((left, right) => left.captureDate.localeCompare(right.captureDate)) };
 }
 
 function parseCapture(
@@ -217,7 +217,7 @@ function extractScreenshots(
   if (!relationshipsEntry) return [];
   const relationships = drawingRelationships(relationshipsEntry.getData().toString('utf8'));
   const anchors = drawingAnchors(drawingEntry.getData().toString('utf8'));
-  const captionsByAnchorRow = new Map(captionRows.map((caption) => [caption.row, caption]));
+  const captionsByAnchorRow = new Map<number, { ref: string; row: number; libraryIds: string[] }>(captionRows.map((caption) => [caption.row, caption]));
   const targetDirectory = path.resolve(resolveCompetitionAssetDirectory(), competitorId, captureDate);
   mkdirSync(targetDirectory, { recursive: true });
 

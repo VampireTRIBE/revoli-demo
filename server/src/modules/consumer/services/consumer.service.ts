@@ -1,3 +1,4 @@
+import { importedData } from '../../../config/imported-data.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import XLSX from 'xlsx';
@@ -19,7 +20,8 @@ function sourcePath(): string {
   const candidates = [resolve(process.cwd(), 'spreadsheets data/consumer/rivoli', SOURCE_FILE), resolve(process.cwd(), '../spreadsheets data/consumer/rivoli', SOURCE_FILE)];
   const path = candidates.find(existsSync); if (!path) throw new Error(`Consumer workbook not found. Checked: ${candidates.join(', ')}`); return path;
 }
-function load() {
+export function loadConsumerData() { return importedData('consumer',parseConsumerData); }
+function parseConsumerData() {
   if (cache) return cache;
   const workbook = XLSX.readFile(sourcePath(), { cellDates: false });
   const monthlySheet = workbook.Sheets['Monthly Series (import)'];
@@ -36,13 +38,13 @@ function load() {
 }
 
 export function getConsumerOptions() {
-  const { series } = load();
+  const { series } = loadConsumerData();
   const years = [...new Set(series.map((row) => row.year))].sort((a,b)=>b-a).map((year) => ({ year, months: [{ month: 0, label: 'All months', partial: false }, ...series.filter((row)=>row.year===year).map((row)=>({ month: row.month, label: row.label.replace(` ${year}`, ''), partial: row.partial }))] }));
   return { years, defaultSelection: years[0] ? { year: years[0].year, month: 0 } : null };
 }
 
 export async function getConsumerDashboard(year: number, month: number): Promise<ConsumerDashboard> {
-  const { series, cohorts } = load();
+  const { series, cohorts } = loadConsumerData();
   const yearRows = series.filter((row) => row.year === year);
   const selected = month === 0 ? null : yearRows.find((row) => row.month === month) ?? null;
   const full = yearRows.filter((row) => !row.partial);

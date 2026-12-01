@@ -1,3 +1,6 @@
+import { getVerifiedOctober, getVerifiedMonths } from '../import/verified-october.js';
+import { getSouqTop3 } from '../import/souqs-top3.js';
+import { importedData } from '../../../config/imported-data.js';
 import { creativeBrands, creativeScoringMode, CREATIVE_TIMEZONE, paidMetaSource } from '../config/creative-source.config.js';
 import { calculateOrganic, calculatePaidCreative } from '../calculations/creative-calculations.js';
 import { parseCreativeSources } from '../import/creative-source-parser.js';
@@ -5,9 +8,8 @@ import type { CreativeAccountMetricSummary, CreativeDashboard, CreativeFilter, C
 
 let sourceCache: CreativeSourceDataset | null = null;
 
-function sourceDataset(): CreativeSourceDataset {
-  sourceCache ??= parseCreativeSources();
-  return sourceCache;
+export function sourceDataset(): CreativeSourceDataset {
+  return importedData('creative',()=>{sourceCache ??= parseCreativeSources();return sourceCache;});
 }
 
 export function clearCreativeSourceCache() {
@@ -16,7 +18,9 @@ export function clearCreativeSourceCache() {
 
 export function getCreativeOptions(): CreativeOptions {
   const dataset = sourceDataset();
+  const verifiedDates = getVerifiedMonths().map(r=>new Date(Date.UTC(r.year??2026,r.month??10,0)).toISOString().slice(0,10));
   const allDates = [
+    ...verifiedDates,
     ...dataset.posts.map((post) => post.publishedAt.slice(0, 10)),
     ...dataset.paidPosts.map((post) => post.publishedAt.slice(0, 10)),
     ...dataset.coverage.flatMap((row) => [row.startDate, row.endDate]).filter((value): value is string => Boolean(value)),
@@ -66,6 +70,8 @@ export function getCreativeOptions(): CreativeOptions {
       ...dataset.posts.filter((post) => post.brandId === brand.id).map((post) => post.publishedAt.slice(0, 10)),
       ...dataset.accountDailyMetrics.filter((row) => row.brandId === brand.id).map((row) => row.date),
       ...(brand.id === 'union-coop' ? (dataset.preparedImport?.postMetrics.map((row) => row.publishedAtDubai.slice(0, 10)) ?? []) : []),
+      ...(brand.id==='union-coop'?verifiedDates:[]),
+      ...getSouqTop3().filter(r=>r.brand===brand.label).map(r=>`${r.period}-01`),
     ].filter((date) => /^20\d{2}-\d{2}-\d{2}$/.test(date)).sort();
     const yearMonths = new Map<number, Set<number>>();
     for (const date of brandDates) {
@@ -110,6 +116,8 @@ export function getCreativeOptions(): CreativeOptions {
     brands: creativeBrands.map((brand) => ({
       id: brand.id,
       label: brand.label,
+      clientId: brand.id.startsWith("souq-")?"souqs":brand.id,
+      clientLabel: brand.id.startsWith("souq-")?"Souqs":brand.label,
       postLevelAvailable: brand.postLevelAvailable,
       paidPostLevelAvailable: brand.paidPostLevelAvailable,
       accountLevelAvailable: brand.accountLevelAvailable,
@@ -191,7 +199,7 @@ export function getCreativeDashboard(filter: CreativeFilter): CreativeDashboard 
   const preparedPeriodPosts: CreativePostView[] = (prepared?.postMetrics.filter((row) => row.year === selected.year && (selected.month === 0 || row.month === selected.month)) ?? []).map((row) => ({
     brandId: 'union-coop', brand: 'Union Coop', account: 'Union Coop Instagram', platform: 'instagram', postId: row.postId,
     publishedAt: row.publishedAtDubai.replace(' ', 'T'), year: row.year, month: row.month, postType: row.postType,
-    caption: row.caption, postUrl: row.postUrl, imageUrl: null, reach: row.reach, views: row.views,
+    caption: row.caption, postUrl: row.postUrl, imageUrl: row.thumbnail ?? null, reach: row.reach, views: row.views,
     shares: null, saves: null, comments: null, reactions: null, averageWatchTimeSeconds: null,
     storyExits: null, storyTapsBack: null, storyTapsForward: null, sourceFile: row.sourceFile,
     sourceKind: 'selected-post-extract', reportingPeriodStart: '2026-01-01', reportingPeriodEnd: '2026-09-22',
@@ -241,7 +249,7 @@ export function getCreativeDashboard(filter: CreativeFilter): CreativeDashboard 
     return {
       ...post,
       postUrl: supplied?.postUrl ?? raw?.postUrl ?? null,
-      imageUrl: raw?.imageUrl ?? null,
+      imageUrl: post.thumbnail ?? supplied?.thumbnail ?? raw?.imageUrl ?? null,
       matchedPost: Boolean(raw || supplied),
     };
   });
@@ -249,6 +257,8 @@ export function getCreativeDashboard(filter: CreativeFilter): CreativeDashboard 
 
   return {
     filter: selected,
+    verifiedOctober: brand.id==='union-coop'&&selected.month?getVerifiedOctober(selected.year,selected.month):null,
+    souqTop3:getSouqTop3().filter(r=>r.brand===brand.label&&r.period===`${selected.year}-${String(selected.month).padStart(2,'0')}`),
     periodLabel,
     partial: period?.partial ?? (prepared?.monthlyBenchmarks.some((row) => row.year === selected.year && row.month === selected.month && row.partial) ?? false),
     timezone: CREATIVE_TIMEZONE,
@@ -258,6 +268,8 @@ export function getCreativeDashboard(filter: CreativeFilter): CreativeDashboard 
     brand: {
       id: brand.id,
       label: brand.label,
+      clientId: brand.id.startsWith("souq-")?"souqs":brand.id,
+      clientLabel: brand.id.startsWith("souq-")?"Souqs":brand.label,
       account: brand.account,
       postLevelAvailable: brand.postLevelAvailable,
       paidPostLevelAvailable: brand.paidPostLevelAvailable,

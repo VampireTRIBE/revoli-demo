@@ -16,7 +16,7 @@ const costCurrency = (value: number) => new Intl.NumberFormat('en-AE', { style: 
 
 function CampaignThumbnail({ row }: { row: Campaign }) {
   const [failed, setFailed] = useState(false);
-  if (!row.thumbnailFile || failed) return <span className="v2-campaign-image-missing" title="Approved thumbnail not supplied or unavailable" aria-label="Approved thumbnail unavailable">n/a</span>;
+  if (!row.thumbnailFile || failed) return null;
   return <ApprovedAssetImage className="v2-campaign-thumbnail" src={http.getUri({ url: `/media/campaign-thumbnails/${encodeURIComponent(row.thumbnailFile)}` })} alt={`Approved creative: ${row.shortName ?? row.campaign}`} loading="lazy" onError={() => setFailed(true)} />;
 }
 
@@ -34,9 +34,9 @@ function CampaignTable({ rows }: { rows: Campaign[] }) {
         return <tr key={`${row.platform}-${row.campaign}-${index}`}>
           <td title={row.campaign}><span className="v2-campaign-identity">
             <CampaignThumbnail key={row.thumbnailFile ?? 'missing'} row={row} />
-            <span className="v2-campaign-name" tabIndex={0} title={row.campaign} aria-label={row.campaign}>{row.shortName || formatCampaignName(row.campaign)}{!row.shortName?<small>Original name · short name not supplied</small>:null}</span>
+            <span className="v2-campaign-name" tabIndex={0} title={row.campaign} aria-label={row.campaign}>{row.shortName || formatCampaignName(row.campaign)}</span>
           </span></td>
-          <td><span className="v2-objective" title={row.objectiveSource ?? (category === 'Not supplied' ? 'Objective not supplied' : 'Imported objective')}>{category}</span></td>
+          <td><span className="v2-objective" aria-label={category} title={row.objectiveSource ?? (category === 'Not supplied' ? 'Objective not supplied' : 'Imported objective')}>{category==='Not supplied'?'—':category}</span></td>
           <td className="num">{formatAED(row.spend)}</td>
           <td className="num">{result ? <>{result.count == null ? 'n/a' : formatNumber(result.count, result.measure === 'conversions' ? 2 : 0)}<small>{result.measure}</small></> : <>{row.claims != null ? <small>{formatNumber(row.claims, 2)} reported conversions</small> : null}{row.interactions != null ? <small>{formatNumber(row.interactions)} interactions</small> : null}{row.impressions != null ? <small>{formatNumber(row.impressions)} impressions</small> : null}{row.claims == null && row.interactions == null && row.impressions == null ? 'n/a' : null}</>}</td>
           <td className="num">{result?.cost == null ? 'n/a' : costCurrency(result.cost)}{result ? <small>{result.label}</small> : null}</td>
@@ -120,7 +120,7 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
     {showYearRegister ? <button type="button" className="media-see-all" onClick={() => setShowYearRegister(false)}>Return to selected month</button> : null}
     {campaigns.isLoading ? <LoadingSkeleton /> : campaigns.isError ? <ErrorState message="Campaign API failed. Check the Express server and /api/v1/media/campaigns endpoint." /> : rows.length ? <>
       <p className="v2-section-definition">Objectives come from an explicit Objective column or the source-defined Meta stage. Rankings use one platform, objective and result definition at a time.</p>
-      {rows.some(row=>objective(row)==='Not supplied')?<AwaitingLine source={`${rows.filter(row=>objective(row)==='Not supplied').length} campaigns awaiting objective mapping · unranked`} owner="Media team"/>:null}
+      {rows.some(row=>objective(row)==='Not supplied'||!row.shortName||!row.thumbnailFile)?<AwaitingLine sourceKey="campaignMetadata" suppliedStatus={rows.some(row=>row.shortName||row.thumbnailFile||row.objectiveSource?.includes('Campaign Metadata'))?"incomplete source":"supplied, not loaded"} source={`${rows.filter(row=>objective(row)==='Not supplied').length} campaigns awaiting objective mapping (unranked) · ${rows.filter(row=>!row.shortName).length} short names and ${rows.filter(row=>!row.thumbnailFile).length} approved images missing. Original names are shown where needed; dash = objective not supplied.`} owner="Media team"/>:null}
       {objectives.filter(item => availableObjectives.has(item) && (activeObjective === 'All' || activeObjective === item)).map(item => <ObjectiveBucket key={item} category={item} rows={rows.filter(row => objective(row) === item)}/>)}
       {platform === 'Meta Ads' && (usingSourceRegister || !filter.month) ? <p className="v2-section-definition">Imported Meta register. Zero-spend rows are retained as supplied. These totals are not selected-month results.</p> : null}
       <button type="button" className="media-see-all" onClick={() => dialog.current?.showModal()}>See all {activeObjective === 'All' ? '' : `${activeObjective} `}campaigns ({rows.filter(row => activeObjective === 'All' || objective(row) === activeObjective).length})</button>
@@ -133,12 +133,12 @@ export function CampaignSection({ filter }: { filter: MediaFilter }) {
         </div>
       </dialog>
     </> : <>
-      <AwaitingLine source={'No campaign rows are available from this source for the selected reporting window.'} owner="Media team" />
+      <AwaitingLine status="no matching records" source={'No campaign rows are available from this source for the selected reporting window.'} owner="Media team" />
       {filter.month && !usingSourceRegister ? <button type="button" className="media-see-all" onClick={() => setShowYearRegister(true)}>
         View source register
       </button> : null}
     </>}
-    {rows.some((row) => !row.thumbnailFile) ? <p className="media-comp-muted">Creative thumbnails require matching approved Campaign Metadata entries and image files.</p> : null}
+    
     <p className="media-comp-muted">Editorial verdicts appear only when explicitly signed. No analysis is generated.</p>
   </section>;
 }

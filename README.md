@@ -414,3 +414,15 @@ Contrast and responsive Creative filters were corrected; selected CSS surfaces p
 
 ## Latest PPT corrections (27 November)
 See `docs/NOV27_PPT_REMAINING_FIXES.md` for the updated implementation, supported optional import fields, test results and remaining limitations. Reimport data before running this release.
+
+### 1 December actionable PPT update
+
+Reimport the datasets after installing this version (new source inventory and gallery-to-register bindings):
+
+```bash
+npm ci
+npm run import:data --workspace server
+npm run dev
+```
+
+See `docs/DEC01_ACTIONABLE_PPT_FIXES.md` for scope, verification and remaining limitations. The import-status endpoint reports the last published import snapshot; it is not a live delivery inbox.

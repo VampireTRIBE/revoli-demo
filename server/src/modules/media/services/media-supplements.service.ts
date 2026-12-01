@@ -132,7 +132,7 @@ export function getUnionCoopMedia(year?:number,month?:number) {
   const imported=base.bursts.filter(within);
   // October workbook contains confirmed line items, not fully reconciled paid/organic reach.
   const october=verified.flatMap(v=>imported.some(r=>r.year===v.year&&r.month===v.month)?[]:v.paid.map(r=>({year:v.year??2026,month:v.month??10,name:r.name,platform:r.name.includes('Meta + TikTok')?'Meta + TikTok':r.name.includes('Meta')?'Meta':r.name.includes('YouTube')?'YouTube':'Not captured',objective:'Not supplied',spendAed:r.spend,publicViews:null,knownViews:/^[\d,]+ (?:known )?views$/i.test(r.delivery)?Number(r.delivery.split(' ')[0]?.replace(/,/g,'')):null,boostedPosts:null,startDate:'',endDate:'',delivery:r.delivery,deliveryNote:r.note,costPer1000:r.cost})));
-  return {...base,available:imported.length+october.length+base.dailyReach.filter(within).length>0,bursts:[...imported,...october],dailyReach:base.dailyReach.filter(within),sourceFile:october.length?verified.map(v=>v.sourceFile).join(', '):base.sourceFile,reason:october.length?'Daily page reach and amplified-window reconciliation not supplied.':base.reason};
+  return {...base,baseSourceLoaded:base.available,available:imported.length+october.length+base.dailyReach.filter(within).length>0,bursts:[...imported,...october],dailyReach:base.dailyReach.filter(within),sourceFile:october.length?verified.map(v=>v.sourceFile).join(', '):base.sourceFile,reason:october.length?'Daily page reach and amplified-window reconciliation not supplied.':base.reason};
 }
 function parseUnionCoopMedia() {
   const sourceFile = 'UnionCoop-Media-Burst-Import.xlsx';

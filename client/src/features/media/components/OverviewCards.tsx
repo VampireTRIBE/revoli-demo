@@ -57,6 +57,6 @@ export function OverviewCards({ data, history, selectedMonth, ga4, scopedSelecti
         <div className="reference-kpi-detail">{formatAED(itemBreakdown.itemRevenueAed)} ÷ {formatNumber(itemBreakdown.reportedPurchases)} purchases. New + established visitor components, ALL BRANDS. Gross item revenue, not net revenue or verified order AOV. {!itemBreakdown.totalsConsistent?'Printed totals conflict with the components; ratio is provisional.':''}</div>
       </article>:null}
     </div>:null}
-    {missing.length?<AwaitingLine source={missing.join(' ')} owner="Media and site analytics teams"/>:null}
+    {missing.length?<AwaitingLine status={scopedSelection||!selectedMonth?"selection required":"incomplete source"} source={missing.join(' ')} owner="Media and site analytics teams"/>:null}
   </>;
 }

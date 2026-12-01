@@ -20,6 +20,9 @@ export function importedData<T>(key:string,parse:()=>T):T {
   if (process.env.NODE_ENV === 'test' && !active) return parse();
   throw new ApiError(503,'IMPORT_REQUIRED',`Dashboard dataset ${key} is not loaded. Run the explicit import command.`);
 }
+export function activeSourceInventory(): import('./source-inventory.js').SourceInventory | null {
+  return (active?.get('sourceInventory') as import('./source-inventory.js').SourceInventory | undefined) ?? null;
+}
 export async function publishImports(collect:()=>void):Promise<void> {
   collecting=true; collected.clear();
   try { collect(); } finally { collecting=false; }

@@ -1,3 +1,5 @@
+import { AwaitingLine } from '../../../components/v2/Reporting';
+import { isAxiosError } from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { http } from '../../../api/http';
@@ -36,7 +38,7 @@ export function CleoMarketPanel() {
     <header className="cleo-heading"><div><div className="cleo-eyebrow">UNSCORED CONTEXT · UNION COOP ONLY</div><h3>What the market is asking</h3><p>AI-generated answers about UAE groceries. These are single-source visibility observations, not a performance score.</p></div>
       {data && <label className="cleo-capture"><span>Monthly capture</span><select aria-label="CLEO capture date" value={captureDate ?? data.captureDate} onChange={(e) => setCaptureDate(e.target.value)}>{data.availableCaptures.map((date) => <option key={date} value={date}>{date}</option>)}</select></label>}
     </header>
-    {query.isLoading ? <div className="cleo-awaiting">Loading the approved CLEO import...</div> : query.isError || !data ? <div className="cleo-awaiting">AWAITING CLEO import. Check the Creative tab data folder and the backend import endpoint.</div> : <>
+    {query.isLoading ? <div className="cleo-awaiting">Loading the approved CLEO import...</div> : query.isError || !data ? (query.isError&&(!isAxiosError(query.error)||query.error.response?.status!==404)?<AwaitingLine status="load failed" source="AI-search data could not be retrieved from the API."/>:captureDate?<AwaitingLine status="no matching records" source="No AI-search records for the selected capture."/>:<AwaitingLine sourceKey="cleo" source="Approved AI-search capture is unavailable in the active import." owner="Data team"/>) : <>
       <div className="cleo-stats cleo-window-groups"><section><h4>{data.windowLabels.topics}</h4><div className="cleo-window-cards">
         <Stat label="Share of AI voice" value={`${data.allTopics.shares.unionCoop}%`} detail={`${number(data.allTopics.answers)} answers · Carrefour ${data.allTopics.shares.carrefour}% · LuLu ${data.allTopics.shares.lulu}%`} window={data.windowLabels.topics} capture={data.captureDate} />
         <Stat label="Cooperative supermarkets" value={`${data.topics.find((row) => row.topic === 'Cooperative supermarkets')?.shares.unionCoop ?? 'n/a'}%`} detail={(() => { const row = data.topics.find((r) => r.topic === 'Cooperative supermarkets'); return row ? `${row.answers} answers · ${row.leader}` : 'Category not supplied'; })()} window={data.windowLabels.topics} capture={data.captureDate} />

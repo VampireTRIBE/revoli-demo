@@ -180,7 +180,7 @@ function CreativeCompetitionView({ data }: { data: CompetitionDashboard }) {
         {data.screenshots.length ? <div className="competition-gallery">{data.screenshots.map((screenshot) => <article className="competition-gallery-card" key={screenshot.ref}>
           <CompetitionImage screenshot={screenshot} label={screenshot.ref}/>
           <div><CompetitionChannelChip channel={data.channel}/><h4>{screenshot.ref}</h4>{screenshot.libraryIds.length>0?<small>{screenshot.libraryIds.length} linked ad ID(s)</small>:null}</div>
-        </article>)}</div> : <AwaitingLine status={data.galleryStatus==='supplied, not loaded'?'supplied, not loaded':data.galleryStatus==='not supplied'?'not supplied':'awaiting'} source="Approved gallery for this capture" owner={data.galleryStatus==='not supplied'?'Creative team':'Tech team'}/>}
+        </article>)}</div> : <AwaitingLine status={data.galleryStatus==='supplied, not loaded'?'supplied, not loaded':data.galleryStatus==='not supplied'?'not supplied':'unverified'} source="Approved gallery for this capture" owner={data.galleryStatus==='not supplied'?'Creative team':'Tech team'}/>}
         <CompetitionSourceLabel value={data.sourceLabel}/>
       </section>
     </div>
@@ -266,7 +266,7 @@ function CompetitionImage({ screenshot, label }: { screenshot: CompetitionScreen
 
 function UnavailableContext({ data, allDates, onSelectCapture }: { data: CompetitionDashboard; allDates: string[]; onSelectCapture: (value?: string) => void }) {
   return <div className="v2-gallery-awaiting" role="status">
-    <AwaitingLine status={data.sourceStatus==='supplied, not loaded'?'supplied, not loaded':data.sourceStatus==='not supplied'?'not supplied':'awaiting'} source={`${data.competitor.label}: selected capture unavailable.${allDates.length?' Choose another date.':''}`} owner={data.sourceStatus==='not supplied'?'Media team':'Tech team'}/>
+    <AwaitingLine status={data.sourceStatus==='supplied, not loaded'?'supplied, not loaded':data.sourceStatus==='not supplied'?'not supplied':'unverified'} source={`${data.competitor.label}: selected capture unavailable.${allDates.length?' Choose another date.':''}`} owner={data.sourceStatus==='not supplied'?'Media team':'Tech team'}/>
     {allDates.length ? <button type="button" className="competition-alternative" onClick={() => onSelectCapture(allDates[0])}>Open available capture · {formatDate(allDates[0])}</button> : null}
     <CompetitionSourceLabel value={data.sourceLabel}/>
   </div>;

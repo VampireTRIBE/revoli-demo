@@ -138,7 +138,7 @@ function RivoliMediaPage() {
       <p className="media-ceo-source-note">Google interaction rate and Meta link CTR are separate definitions. No cross-platform rate is combined or used as ROAS.</p>
     </SectionAnatomy>
     <SectionAnatomy number={3} label="Channels" question="Where traffic and money come from" definition="Site sessions and revenue by channel, from the reconciled GA4 import." client="Rivoli" readSection="Media" year={filter.year} month={filter.month}>
-      <Ga4Channels data={ga4.data} year={filter.year} month={filter.month} />
+      {ga4.isLoading?<LoadingSkeleton rows={3}/>:ga4.isError?<ErrorState message="GA4 data could not be loaded from the API."/>:<Ga4Channels data={ga4.data} year={filter.year} month={filter.month} />}
     </SectionAnatomy>
     <SectionAnatomy number={4} label="Campaigns" question="What is working hardest, per objective" definition="Cost per reported result inside each objective. Objectives never ranked against each other. No recommendations." client="Rivoli" readSection="Media" year={filter.year} month={filter.month}>
       <CampaignSection filter={filter}/>

@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { dashboardLogin,dashboardStatus,requireDashboard } from './middleware/dashboard-access.js';
+import { activeSourceInventory } from './config/imported-data.js';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFound } from './middleware/not-found.js';
@@ -19,6 +20,7 @@ app.get('/api/v1/health', (_request, response) => response.json({ success: true,
 app.get('/api/v1/auth/status',dashboardStatus);
 app.post('/api/v1/auth/login',dashboardLogin);
 app.use('/api/v1',requireDashboard);
+app.get('/api/v1/import-status', (_request,response)=>response.json({success:true,data:activeSourceInventory()}));
 app.use('/api/v1/media', mediaRouter);
 app.use('/api/v1/creative', creativeRouter);
 app.use('/api/v1/competition', competitionRouter);

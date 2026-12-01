@@ -181,7 +181,7 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
     formatMix: mixBy(active, (row) => row.formatGroup),
     languageMix: mixBy(active, (row) => row.language),
     themeMix: selectedCapture.importedThemeMix ?? mixBy(active, (row) => row.themeGroup),
-    observations: [...selectedCapture.observations].sort((left, right) => right.startDate.localeCompare(left.startDate) || left.libraryId.localeCompare(right.libraryId)),
+    observations: selectedCapture.observations.map(ad=>({...ad,screenshot:ad.screenshot?.associationVerified&&ad.screenshot.libraryIds.includes(ad.libraryId)?ad.screenshot:selectedCapture.screenshots.find(shot=>shot.associationVerified&&shot.libraryIds.includes(ad.libraryId))??null})).sort((left, right) => right.startDate.localeCompare(left.startDate) || left.libraryId.localeCompare(right.libraryId)),
     screenshots: selectedCapture.screenshots,
     audit: selectedCapture.audit,
     historyNote: selectedChannel === 'Google' ? 'Google capture is a logged sample. Missing Library IDs cannot be used to establish ad churn or survival.' : earlier.length

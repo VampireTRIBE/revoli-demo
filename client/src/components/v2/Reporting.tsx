@@ -3,9 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { http } from '../../api/http';
 import type { TblReadsResponse } from '../../types/reads';
 
-export function AwaitingLine({source, owner, message,status='awaiting'}: {source:string; owner?:string; message?:string;status?:'awaiting'|'not supplied'|'supplied, not loaded'|'import failed'|'approval pending'}) {
-  const responsible=status==='supplied, not loaded'||status==='import failed'?'Tech team':owner;
-  return <div className="v2-search-await" role="status"><span className="v2-awaiting-dot"/><div><b>{status.toUpperCase()}</b> {message ?? source}{responsible ? ` · Owner: ${responsible}` : ''}</div></div>;
+import { resolveImportStatus, statusOwner, type ImportStatus, type SourceKey, type SourceInventory } from './source-status';
+
+export function AwaitingLine({source, owner, message,status='unverified',sourceKey,suppliedStatus='supplied, not loaded'}: {source:string; owner?:string; message?:string;status?:ImportStatus;sourceKey?:SourceKey;suppliedStatus?:ImportStatus}) {
+  const inventory=useQuery({queryKey:['import-status'],enabled:Boolean(sourceKey),staleTime:120000,queryFn:async()=>(await http.get<{data:SourceInventory|null}>('/import-status')).data.data});
+  const resolved=sourceKey?(inventory.isLoading?'loading':resolveImportStatus('unverified',inventory.data?.[sourceKey],suppliedStatus)):status;
+  const responsible=statusOwner(resolved,owner);
+  return <div className="v2-search-await" role="status"><span className="v2-awaiting-dot"/><div><b>{resolved.toUpperCase()}</b> {message ?? source}{responsible ? ` · Owner: ${responsible}` : ''}</div></div>;
 }
 export function SectionAnatomy({number,label,question,definition,children,client,readSection,year,month,source}: {
   number:number; label:string; question:string; definition:string; children:ReactNode;

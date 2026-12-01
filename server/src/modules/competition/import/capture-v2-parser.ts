@@ -1,7 +1,8 @@
 import { parseCsv, tableRecords } from '../../creative/import/csv-parser.js';
 import path from 'node:path';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import AdmZip from 'adm-zip';
+import { createHash } from 'node:crypto';
 import XLSX from 'xlsx';
 import { dateOnlyDifference } from '../calculations/competition-calculations.js';
 import { groupCompetitionFormat, groupCompetitionTheme } from '../config/competition.config.js';
@@ -91,13 +92,16 @@ function assetEntries(book:XLSX.WorkBook,sourceFile:string,config:CompetitionCon
   return {gallery,screenshots:gallery.map((g)=>({ref:g.thumbnailFile,assetFile:g.thumbnailFile,assetUrl:g.assetUrl,libraryIds:[g.libraryId],multiAd:false,associationVerified:true}))};
 }
 /** Only a clearly labelled reported population is loaded; sample size is separate. */
-function loadIndexedGallery(file:string,config:CompetitionConfig,captureDate:string) {
+function loadIndexedGallery(file:string,config:CompetitionConfig,captureDate:string,observations:CompetitionObservation[]) {
   const archivePaths=readdirSync(path.dirname(file)).filter(name=>/gallery.*\.zip$/i.test(name)&&captureFromFilename(name)===captureDate);
   return archivePaths.flatMap(name=>{
   const archive=new AdmZip(path.join(path.dirname(file),name));
   const index=archive.getEntry('index.csv');
   if(!index)throw new Error('Supplied competitor gallery index.csv missing');
   const records=tableRecords(parseCsv(index.getData().toString('utf8').replace(/^\uFEFF/,'')));
+  const sidecar=path.join(path.dirname(file),name.replace(/\.zip$/i,'.library-ids.csv'));
+  const bindings=existsSync(sidecar)?tableRecords(parseCsv(readFileSync(sidecar,'utf8'))):[];
+  const knownIds=new Set(observations.filter(ad=>ad.libraryIdAvailable!==false).map(ad=>ad.libraryId));
   return records.filter(r=>r.Brand===config.label&&isoDate(r.Capture??'')===captureDate).map(r=>{
     const assetFile=r.File??'';
     if(!/^[a-z0-9_-]+\.png$/i.test(assetFile))throw new Error('Unsafe gallery filename');
@@ -107,8 +111,11 @@ function loadIndexedGallery(file:string,config:CompetitionConfig,captureDate:str
     if(!buffer.length||buffer.length>12_000_000)throw new Error(`Invalid gallery image: ${assetFile}`);
     const directory=path.resolve(resolveCompetitionAssetDirectory(),config.id,captureDate);
     mkdirSync(directory,{recursive:true});writeFileSync(path.join(directory,assetFile),buffer);
-    // The CSV approves a gallery card, not a specific Library ID. Do not guess.
-    return {ref:r['Theme / caption']??assetFile,assetFile,assetUrl:`/competition/assets/${config.id}/${captureDate}/${assetFile}`,libraryIds:[] as string[],multiAd:false,associationVerified:true};
+    // Sidecar records IDs transcribed from the supplied image itself; hash binds the evidence to this exact image.
+    const digest=createHash('sha256').update(buffer).digest('hex');
+    const verified=bindings.filter(b=>b.File===assetFile&&b.Brand===config.label&&isoDate(b.Capture??'')===captureDate&&b.SHA256===digest).map(b=>b['Library ID']??'');
+    const libraryIds=[...new Set([r['Library ID']??'',...verified])].filter(id=>knownIds.has(id));
+    return {ref:r['Theme / caption']??assetFile,assetFile,assetUrl:`/competition/assets/${config.id}/${captureDate}/${assetFile}`,libraryIds,multiAd:libraryIds.length>1,associationVerified:true};
   });
   });
 }
@@ -199,7 +206,11 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
     if(!observations.length)continue;
     if(observations.some((r)=>r.channel!==channel))throw new Error(`Mixed Google/Meta rows in V2 register ${sheetName}; separate channel-specific register sheets required.`);
     const {gallery,screenshots}=assetEntries(book,file,config,captureDate,observations,channel);
-    if(channel==='Meta'&&config.clientId==='union-coop') screenshots.push(...loadIndexedGallery(file,config,captureDate));
+    if(channel==='Meta'&&config.clientId==='union-coop') screenshots.push(...loadIndexedGallery(file,config,captureDate,observations));
+    for(const ad of observations) {
+      const match=screenshots.find(shot=>shot.associationVerified&&shot.libraryIds.includes(ad.libraryId));
+      if(match) ad.screenshot=match;
+    }
     const importedThemeMix:MixRow[]=[];
     const themeSheet=book.SheetNames.find((name)=>/theme mix/i.test(name));
     if(themeSheet){
@@ -251,7 +262,7 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
       launchesSincePreviousCapture:newCount??(observations.some((r)=>r.newSincePreviousCapture)?observations.filter((r)=>r.newSincePreviousCapture).length:undefined),
       captureDeltaNote,reportedPopulation:reportedCount,sampleSize:observations.length,highlights:signedHighlights(book,config),
       audit:{sourceRows:sourceRows.length,acceptedRows:observations.length,malformedRows,duplicateRows,conflictingDuplicateRows:0,
-        daysRunningDiscrepancies:observations.filter((r)=>r.daysRunningDiscrepancy).length,verifiedScreenshotAssociations:gallery.length,unverifiedScreenshotAssociations:0}});
+        daysRunningDiscrepancies:observations.filter((r)=>r.daysRunningDiscrepancy).length,verifiedScreenshotAssociations:observations.filter(r=>r.screenshot?.associationVerified).length,unverifiedScreenshotAssociations:0}});
   }
   return captures;
 }

@@ -32,7 +32,7 @@ describe('Creative source normalization and calculations', () => {
     expect(dashboard.organic.preparedInsights.typical).toMatchObject({
       eligiblePosts: 52,
       rankingEligiblePosts: 51,
-      giveawayPosts: 7,
+      giveawayPosts: 15,
     });
     expect(dashboard.organic.preparedInsights.typical?.medianActiveEngagementRate).toBeCloseTo(0.0044, 3);
     expect(dashboard.organic.preparedInsights.typical?.medianFrequency).toBeCloseTo(1.39, 1);

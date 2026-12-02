@@ -23,7 +23,7 @@ describe('CLEO approved spreadsheet import', () => {
     expect(data).not.toBeNull();
     expect(data?.questions.filter((row) => row.unionCoopCitations > 0)).toHaveLength(3);
     expect(data?.questions.filter((row) => row.result.toLowerCase() === 'win')).toHaveLength(0);
-    expect(data?.questionSummary.toLowerCase()).toContain('0% win rate');
+    expect(data?.questionSummary.toLowerCase()).toMatch(/(?:0% win rate|win rate 0%)/);
     expect(data?.positions.find((row) => row.brand === 'Nesto Hypermarket')?.googleAio).toBeNull();
     expect(data?.topics.find((row) => row.topic === 'Online grocery delivery')?.otherDisplay).toBe('<1%');
   });

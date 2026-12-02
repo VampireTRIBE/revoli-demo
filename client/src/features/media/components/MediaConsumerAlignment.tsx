@@ -82,13 +82,13 @@ export function MediaConsumerAlignment({ year, month, history, overallHistory, g
     <p>Separate sources and separate axes. Missing spend months remain gaps, never zeros. No platform ROAS is inferred. <span className="v2-delivery-chip">Overall Rivoli · ignores brand / segment filters</span></p>
     <div className="media-aligned-chart"><h4>Platform advertising spend · AED</h4>
       <ResponsiveContainer width="100%" height={170}><LineChart data={rows} margin={{left:18,right:18,top:8,bottom:8}}>
-        <CartesianGrid stroke="#e6e7e8" vertical={false}/><XAxis dataKey="month" tick={{fontSize:11,fill:'#626a73'}}/><YAxis width={70} tickMargin={8} tick={{fontSize:10,fill:'#626a73'}} tickFormatter={(value:number)=>`${Math.round(value/1000)}K`}/><Tooltip formatter={(value, _key) => value == null ? 'n/a' : formatAED(Number(value))} />
+        <CartesianGrid stroke="#e6e7e8" vertical={false}/><XAxis dataKey="month" tick={{fontSize:11,fill:'#626a73'}}/><YAxis width={70} tickMargin={8} tick={{fontSize:10,fill:'#626a73'}} tickFormatter={(value:number)=>`${Math.round(value/1000)}K`}/><Tooltip formatter={(value) => value == null ? 'n/a' : formatAED(Number(value))} />
         <Line dataKey="spend" type="linear" connectNulls={false} stroke="#30343a" strokeWidth={2} dot={{r:2}} isAnimationActive={animate} animationDuration={300}/>
       </LineChart></ResponsiveContainer>
     </div>
     <div className="media-aligned-chart"><h4>First-time purchasers · site</h4>
       <ResponsiveContainer width="100%" height={170}><LineChart data={rows} margin={{left:18,right:18,top:8,bottom:8}}>
-        <CartesianGrid stroke="#e6e7e8" vertical={false}/><XAxis dataKey="month" tick={{fontSize:11,fill:'#626a73'}}/><YAxis width={70} tickMargin={8} tick={{fontSize:10,fill:'#626a73'}} tickFormatter={(value:number)=>formatNumber(value)}/><Tooltip formatter={(value, _key) => value == null ? 'n/a' : formatNumber(Number(value))} />
+        <CartesianGrid stroke="#e6e7e8" vertical={false}/><XAxis dataKey="month" tick={{fontSize:11,fill:'#626a73'}}/><YAxis width={70} tickMargin={8} tick={{fontSize:10,fill:'#626a73'}} tickFormatter={(value:number)=>formatNumber(value)}/><Tooltip formatter={(value) => value == null ? 'n/a' : formatNumber(Number(value))} />
         <Line dataKey="ftp" type="linear" connectNulls={false} stroke="#596677" strokeWidth={2} dot={{r:2}} isAnimationActive={animate} animationDuration={300}/>
       </LineChart></ResponsiveContainer>
     </div>

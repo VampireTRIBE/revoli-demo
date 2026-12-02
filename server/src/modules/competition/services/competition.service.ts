@@ -133,7 +133,7 @@ export function getCompetitionDashboard(filter: CompetitionFilter): CompetitionD
   const active = activeObservations(selectedCapture);
   const firstObservedIds = firstObserved(selectedCapture, earlier);
   const noLongerIds = noLongerObserved(selectedCapture, previous);
-  const historicalTrend = allCompetitorCaptures.length > 1
+  const historicalTrend = earlier.length > 0
     ? allCompetitorCaptures.filter((capture) => capture.captureDate <= selectedCapture.captureDate).map((capture) => ({
         captureDate: capture.captureDate,
         activeAds: activeObservations(capture).length,

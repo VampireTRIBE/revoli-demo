@@ -42,7 +42,7 @@ function count(value: unknown): number | null {
   return Number.isSafeInteger(numeric) && numeric >= 0 ? numeric : null;
 }
 function normalizeCategory(value: unknown): CommentCategory | null {
-  const key = String(value ?? '').toLowerCase().replace(/[_\-]/g, ' ').trim();
+  const key = String(value ?? '').toLowerCase().replace(/[_-]/g, ' ').trim();
   if (/^(contest entries|contest entry|giveaway entries)$/.test(key)) return 'Contest entries';
   if (/^(product questions|product question|questions about products)$/.test(key)) return 'Product questions';
   if (/^(complaints|complaint)$/.test(key)) return 'Complaints';
@@ -53,7 +53,7 @@ function normalizeCategory(value: unknown): CommentCategory | null {
 function parseCommentSource() {
   const file=sourceFile();
   if(!file)return {file:null,rows:[] as Record<string,unknown>[],valid:false};
-  const workbook=XLSX.readFile(file,{cellDates:false});
+  const workbook=XLSX.readFile(file,{cellDates:false,raw:true});
   const sheet=workbook.Sheets['Comment Types']??workbook.Sheets['Monthly Counts']??workbook.Sheets[workbook.SheetNames[0]??''];
   return {file,rows:sheet?XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:null,raw:true}):[],valid:!!sheet};
 }

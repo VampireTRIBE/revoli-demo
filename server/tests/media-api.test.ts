@@ -9,7 +9,7 @@ describe('Media API', () => {
 
     expect(response.body.success).toBe(true);
     const year = response.body.data.years.find((entry: { year: number }) => entry.year === 2026);
-    expect(year.months).toHaveLength(9);
+    expect(year.months.map((entry: { month: number }) => entry.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(year.months.find((entry: { month: number }) => entry.month === 9)).toMatchObject({
       partial: true,
       startDate: '2026-09-01',

@@ -34,7 +34,8 @@ function isoDate(value:string):string|null {
     const dt=new Date(Date.UTC(year,month-1,day));
     return dt.getUTCDate()===day&&dt.getUTCMonth()+1===month&&dt.getUTCFullYear()===year?dt.toISOString().slice(0,10):null;
   }
-  const dt=new Date(value);return Number.isFinite(dt.getTime())?dt.toISOString().slice(0,10):null;
+  // Workbook and archive labels are calendar dates, independent of the host timezone.
+  const dt=new Date(`${value} UTC`);return Number.isFinite(dt.getTime())?dt.toISOString().slice(0,10):null;
 }
 function captureFromFilename(name:string):string|null {
   const m=/(\d{1,2})[-_ ]?(Oct|Nov|Dec|Sep|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug)[-_ ]?(20\d{2})/i.exec(name);

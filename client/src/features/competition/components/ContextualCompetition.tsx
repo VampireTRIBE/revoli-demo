@@ -278,6 +278,4 @@ function CompetitionState({ children, error = false }: { children: React.ReactNo
 
 function formatDate(value: string | null): string { return value ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'N/A'; }
 function formatMonth(year?: number, month?: number): string { return year && month ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1))) : 'the selected page period'; }
-function formatNumber(value: number | null): string { return value == null ? 'N/A' : value.toLocaleString('en-US'); }
-function formatDecimal(value: number | null): string { return value == null ? 'N/A' : value.toFixed(1); }
 function formatPercent(value: number): string { return `${(value * 100).toFixed(0)}%`; }

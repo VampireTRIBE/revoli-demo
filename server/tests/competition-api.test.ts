@@ -6,7 +6,7 @@ import { COMPETITION_SOURCE_LABEL } from '../src/modules/competition/config/comp
 describe('Competition API', () => {
   it('reproduces the validated EDIT capture totals without exposing restricted metrics', async () => {
     const response = await request(app)
-      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi')
+      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi&captureDate=2026-10-01')
       .expect(200);
     const data = response.body.data;
 
@@ -28,7 +28,7 @@ describe('Competition API', () => {
 
   it('groups format, theme, and language while preserving raw detail labels', async () => {
     const response = await request(app)
-      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi')
+      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi&captureDate=2026-10-01')
       .expect(200);
     const data = response.body.data;
 
@@ -49,7 +49,7 @@ describe('Competition API', () => {
 
   it('validates every row, date calculation, and screenshot association', async () => {
     const response = await request(app)
-      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi')
+      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi&captureDate=2026-10-01')
       .expect(200);
     const data = response.body.data;
 
@@ -69,16 +69,16 @@ describe('Competition API', () => {
     await request(app).get(`/api/v1${asset}`).expect(200).expect('content-type', /image\/png/);
   });
 
-  it('shows configured competitors with missing workbooks as Data not received', async () => {
+  it('reports supplied competitors and returns Data not received for an unavailable capture', async () => {
     const options = await request(app).get('/api/v1/competition/options').expect(200);
     expect(options.body.data.competitors).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'edit-by-ahmed-seddiqi', dataReceived: true }),
-      expect.objectContaining({ id: 'carrefour-uae', dataReceived: false }),
-      expect.objectContaining({ id: 'lulu-hypermarket', dataReceived: false }),
+      expect.objectContaining({ id: 'carrefour-uae', dataReceived: true }),
+      expect.objectContaining({ id: 'lulu-hypermarket', dataReceived: true }),
     ]));
 
     const missing = await request(app)
-      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=carrefour-uae')
+      .get('/api/v1/competition/dashboard?year=2026&month=10&competitor=carrefour-uae&captureDate=2026-10-02')
       .expect(200);
     expect(missing.body.data).toMatchObject({ available: false, availabilityMessage: 'Data not received' });
     expect(missing.body.data.activity.activeAds).toBeNull();

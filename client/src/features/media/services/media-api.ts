@@ -22,11 +22,11 @@ export const mediaApi = {
   reconciliation: (filter: MediaFilter) => get<ReconciliationData>('/media/reconciliation', params(filter)),
   funnel: (filter: MediaFilter) => get<FunnelData>('/media/funnel', params(filter)),
   organic: (filter: MediaFilter) => get<OrganicData>('/media/organic-demand', params(filter)),
-  importPackage: async (file: File, replaceExisting: boolean) => {
+  importPackage: async (file: File, replaceExisting: boolean, operatorKey?:string) => {
     const form = new FormData();
     form.append('package', file);
     form.append('replaceExisting', String(replaceExisting));
-    return (await http.post<ApiResponse<ImportResult>>('/media/import', form)).data.data;
+    return (await http.post<ApiResponse<ImportResult>>('/media/import', form, {headers:operatorKey?{'X-Import-Key':operatorKey}:undefined})).data.data;
   },
 };
 

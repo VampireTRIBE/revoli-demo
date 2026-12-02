@@ -1,61 +1,28 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import XLSX from 'xlsx';
+import { importedData } from '../../../config/imported-data.js';
 import type { TblRead, TblReadsResponse } from '../types/reads.types.js';
-
-const SOURCE_FILES = ['TBL-Highlights-Import-v2.xlsx', 'TBL-Reads-Signed-Import.xlsx', 'TBL-Reads-Import-Template-and-First-Fill.xlsx', 'TBL-Reads-Import-Template-and-First-Fill (1).xlsx', 'TBL-Reads-Import.xlsx'] as const;
-let selectedSource = 'TBL-Reads-Import.xlsx';
-let cache: TblRead[] | null = null;
-let firstFill: TblRead[] = [];
-let cacheKey = '';
-
-function sourcePath(): string | undefined {
-  const candidates = SOURCE_FILES.flatMap((name)=>[resolve(process.cwd(), 'spreadsheets data', 'highlights', 'tbl', name), resolve(process.cwd(), '..', 'spreadsheets data', 'highlights', 'tbl', name)]);
-  const path = candidates.find(existsSync);
-  if (path) selectedSource = SOURCE_FILES.find((name)=>path.endsWith(name)) ?? selectedSource;
-  return path;
-}
-
-function load(): TblRead[] {
-  const file = sourcePath();
-  if (!file) { cache = null; firstFill = []; cacheKey = ''; return []; }
-  const key = `${file}:${statSync(file).mtimeMs}`;
-  if (cache && cacheKey === key) return cache;
-  const workbook = XLSX.readFile(file, { cellDates: false });
-  const sheet = workbook.Sheets.Reads;
-  if (!sheet) throw new Error('TBL Reads workbook is missing the Reads sheet.');
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: null, raw: true });
-  firstFill = [];
-  cache = rows.flatMap((row) => {
-    const section = String(row.Tab ?? row.Section ?? '').trim() as TblRead['section'];
-    const bullet = String(row.Bullet ?? row.Sentence ?? '').trim();
-    // Editorial text must be explicitly signed. Legacy imported text without a
-    // signed status is not automatically approved for client publication.
-    const signed = String(row.Signed ?? row.Approved ?? row['Signed flag'] ?? row['Approval status'] ?? row.Status ?? '').trim().toLowerCase();
-    const order = Number(row.Order ?? 1);
-    if (!['Media', 'Creative', 'Consumer', 'Competition'].includes(section) || !bullet || !Number.isFinite(order)) return [];
-    const record: TblRead = {
-      client: String(row.Client ?? '').trim(), section, period: String(row.Period ?? '').trim(), order,
-      bullet, linkedCard: String(row['Linked card'] ?? row['Section label'] ?? (row.Tab ? row.Section : '') ?? '').trim(), author: String(row.Author ?? '').trim(),
-      dateWritten: String(row['Date written'] ?? '').slice(0, 10), sourceFile: selectedSource, sourceSheet: 'Reads' as const,
-    };
-    if (!['yes','signed','approved','true','1'].includes(signed)) {
-      // The delivered first-fill Read Me authorizes authored tab-level reads.
-      // It does NOT provide explicit sign-off for section or competition highlights.
-      if (!signed && /^TBL-Reads-Import-Template-and-First-Fill(?: \(1\))?\.xlsx$/i.test(selectedSource) && section !== 'Competition' && /^TBL\b/i.test(record.author) && record.dateWritten) firstFill.push(record);
-      return [];
-    }
-    return [record];
+const sourceFile = 'TBL-Highlights-Import-v2-26Nov2026.xlsx';
+export function parseHighlights(): TblRead[] {
+  const file = [process.cwd(), resolve(process.cwd(), '..')].map(root => resolve(root, 'spreadsheets data/highlights/tbl', sourceFile)).find(existsSync);
+  if (!file) throw new Error(`Missing approved Highlights workbook: ${sourceFile}`);
+  const sheet = XLSX.readFile(file).Sheets.Highlights;
+  if (!sheet) throw new Error('Highlights worksheet missing');
+  return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {defval:null}).flatMap((row,index) => {
+    const section = String(row.Section ?? '').trim() as TblRead['section'];
+    const period = String(row.Period ?? '').trim();
+    const bullet = typeof row.Bullet === 'string' ? row.Bullet : '';
+    const client = String(row.Client ?? '').trim();
+    const order = Number(row.Order);
+    if (!['Media','Creative','Consumer','Competition'].includes(section) || !client || !bullet.trim() || !Number.isInteger(order) || order < 1 || !/^(?:20\d{2}-(?:0[1-9]|1[0-2])|ALL 20\d{2}|ARCHIVE)$/.test(period)) return [];
+    return [{client,section,period,order,bullet,signed:String(row.Signed??'').trim().toUpperCase()==='YES',note:String(row.Note??''),sourceRow:index+2,competitorScope:String(row.Competitor??'').trim()||undefined,captureDate:String(row['Capture date']??'').trim()||undefined,channel:String(row.Channel??'').trim()||undefined,linkedCard:String(row['Linked card']??'').trim(),author:String(row['Signed by']??''),dateWritten:String(row['Sign-off date']??''),sourceFile,sourceSheet:'Highlights' as const}];
   });
-  cacheKey = key;
-  return cache;
 }
-
-export function getTblReads(client: string, section: TblRead['section'], year: number, month: number): TblReadsResponse {
-  const period = month === 0 ? `ALL ${year}` : `${year}-${String(month).padStart(2, '0')}`;
-  const reads = load().filter((row) => row.client.toLowerCase() === client.toLowerCase() && row.section === section && row.period === period).sort((a, b) => a.order - b.order);
-  const context=firstFill.filter(row=>row.client.toLowerCase()===client.toLowerCase()&&row.section===section);
-  const exact=context.filter(row=>row.period===period);
-  const legacy=(exact.length?exact:context.filter(row=>row.period===`ALL ${year}`)).sort((a,b)=>a.order-b.order).slice(0,3);
-  return { client, section, period, reads, firstFill:legacy, firstFillPeriod:legacy[0]?.period, pending: reads.length === 0, sourceFile: selectedSource };
+export function getTblReads(client:string,section:TblRead['section'],year:number,month:number,archive=false):TblReadsResponse {
+  const period=archive?'ARCHIVE':month===0?`ALL ${year}`:`${year}-${String(month).padStart(2,'0')}`;
+  const eligible=importedData('highlights',parseHighlights).filter(r=>r.signed===true&&r.client.toLowerCase()===client.toLowerCase()&&r.section===section&&r.period===period).sort((a,b)=>a.order-b.order);
+  const sectionReads=eligible.map(({order,bullet,linkedCard,competitorScope,captureDate,channel})=>({order,bullet,linkedCard,...(competitorScope?{competitorScope}:{}),...(captureDate?{captureDate}:{}),...(channel?{channel}:{})}));
+  const reads=sectionReads.slice(0,3);
+  return {client,section,period,reads,sectionReads,pending:!reads.length};
 }

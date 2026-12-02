@@ -6,7 +6,7 @@ import { clearCompetitionSourceCache } from '../src/modules/competition/services
 describe('EDIT capture 2 (3 November 2026)', () => {
   it('keeps the October capture while reading the new workbook', async () => {
     clearCompetitionSourceCache();
-    const october = (await request(app).get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi').expect(200)).body.data;
+    const october = (await request(app).get('/api/v1/competition/dashboard?year=2026&month=10&competitor=edit-by-ahmed-seddiqi&captureDate=2026-10-01').expect(200)).body.data;
     const november = (await request(app).get('/api/v1/competition/dashboard?year=2026&month=11&competitor=edit-by-ahmed-seddiqi').expect(200)).body.data;
     expect(october.activity.activeAds).toBe(37);
     expect(october.capture.date).toBe('2026-10-01');

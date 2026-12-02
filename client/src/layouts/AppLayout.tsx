@@ -29,7 +29,7 @@ export function AppLayout() {
   const requestedClient = searchParams.get('client');
   const consumerClient = requestedClient === 'union-coop' ? 'Union Coop' : 'Rivoli';
   const mediaClient = location.pathname.startsWith('/media') && requestedClient === 'union-coop' ? 'Union Coop' : 'Rivoli';
-  const displayedClient = isCreative ? creativeClient : isGeo ? 'Union Coop' : isConsumer ? consumerClient : mediaClient;
+  const displayedClient = isCreative ? (creativeClient.startsWith('Souq ')?'Souqs':creativeClient) : isGeo ? 'Union Coop' : isConsumer ? consumerClient : mediaClient;
   const [openedAt] = useState(() => new Date().toLocaleString('en-US'));
 
   return <div className="app-shell reference-shell">

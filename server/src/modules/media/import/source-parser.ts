@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import XLSX from 'xlsx';
@@ -33,7 +33,7 @@ function findSource(sources: WorkbookSource[], sheetName: string): WorkbookSourc
 function sourceBatchId(paths: string[]): string {
   const hash = createHash('sha256');
   for (const path of paths.sort()) hash.update(readFileSync(path));
-  return `src-${hash.digest('hex').slice(0, 16)}-${randomUUID().slice(0, 8)}`;
+  return `src-${hash.digest('hex').slice(0, 16)}`;
 }
 
 export function parseMediaSources(paths: string[]): MediaDataset {
@@ -43,12 +43,17 @@ export function parseMediaSources(paths: string[]): MediaDataset {
 
   const siteSource = findSource(sources, 'Reconciliation');
   const periods = siteSource ? parsePeriods(siteSource.workbook) : [];
+  for (const source of sources) for (const sheet of ['Brand x Month','Brand x Month (spend)']) for (const row of rows(source.workbook,sheet)) {
+    const period = parsePeriod(text(value(row,'Month')));
+    if (period && !periods.some(p=>p.periodKey===period.periodKey)) periods.push(period);
+  }
+  periods.sort((a,b)=>a.periodKey.localeCompare(b.periodKey));
   if (!siteSource) warnings.push('Reconciled site workbook was not detected.');
   if (periods.length === 0) warnings.push('No reporting periods were detected.');
 
   const site = siteSource ? parseSite(siteSource, periods, batchId) : [];
-  const googleSource = findSource(sources, 'Google Campaign Map');
-  const metaSource = findSource(sources, 'Meta Campaign Brand Map');
+  const googleSource = findSource(sources, 'Google Campaign Map') ?? sources.find(s=>s.workbook.SheetNames.includes('Brand x Month')&&/google/i.test(s.name));
+  const metaSource = findSource(sources, 'Meta Campaign Brand Map') ?? sources.find(s=>s.workbook.SheetNames.includes('Brand x Month (spend)'));
   const organicSource = sources.find((source) => source.name.toLowerCase().includes('organic-brand-demand'));
   const platforms = [
     ...(googleSource ? parseGooglePlatform(googleSource, periods, batchId) : []),
@@ -58,8 +63,9 @@ export function parseMediaSources(paths: string[]): MediaDataset {
   if (!metaSource) warnings.push('Meta media workbook was not detected.');
   warnings.push('Combined Rivoli Group + Hour Choice Meta export was not received. Meta coverage is limited to the configured Rivoli Group source.');
 
+  const campaignSource=findSource(sources,'Campaign Brand Map');
   const campaigns = [
-    ...(siteSource ? parseGoogleCampaigns(siteSource, periods, batchId) : []),
+    ...(campaignSource ? parseGoogleCampaigns(campaignSource, periods, batchId) : []),
     ...(metaSource ? parseMetaCampaigns(metaSource, periods, platforms.filter((row) => row.platform === 'Meta Ads'), batchId) : []),
   ];
   const approvedCampaigns = applyApprovedCampaignMetadata(campaigns, sources);
@@ -123,9 +129,9 @@ function parseSite(source: WorkbookSource, periods: MediaPeriod[], batchId: stri
 
 function parseGooglePlatform(source: WorkbookSource, periods: MediaPeriod[], batchId: string): PlatformRecord[] {
   const result = rows(source.workbook, 'Brand x Month').flatMap((row, index) => {
-    const period = parsePeriod(text(value(row, 'Month')));
+    const period = parsePeriod(text(value(row, 'Month')), /^(yes|true|partial)$/i.test(text(value(row,'Partial','Is partial period'))));
     if (!period || !periods.some((item) => item.periodKey === period.periodKey)) return [];
-    const known = periods.find((item) => item.periodKey === period.periodKey) ?? period;
+    const known = period.isPartialPeriod?period:periods.find((item) => item.periodKey === period.periodKey) ?? period;
     return [{
       ...known,
       batchId,
@@ -133,6 +139,8 @@ function parseGooglePlatform(source: WorkbookSource, periods: MediaPeriod[], bat
       sourceSheet: 'Brand x Month',
       sourceRow: index + 2,
       platform: 'Google Ads' as const,
+      account: 'Google' as const,
+      fullMonthVerified: !known.isPartialPeriod && /^yes$/i.test(text(value(row,'Full month verified'))),
       brand: text(value(row, 'Brand / rollup')),
       segment: text(value(row, 'Segment')),
       spend: numberValue(value(row, 'Spend (AED)')),
@@ -147,9 +155,9 @@ function parseGooglePlatform(source: WorkbookSource, periods: MediaPeriod[], bat
 
 function parseMetaPlatform(source: WorkbookSource, periods: MediaPeriod[], batchId: string): PlatformRecord[] {
   const result = rows(source.workbook, 'Brand x Month (spend)').flatMap((row, index) => {
-    const period = parsePeriod(text(value(row, 'Month')));
+    const period = parsePeriod(text(value(row, 'Month')), /^(yes|true|partial)$/i.test(text(value(row,'Partial','Is partial period'))));
     if (!period || !periods.some((item) => item.periodKey === period.periodKey)) return [];
-    const known = periods.find((item) => item.periodKey === period.periodKey) ?? period;
+    const known = period.isPartialPeriod?period:periods.find((item) => item.periodKey === period.periodKey) ?? period;
     return [{
       ...known,
       batchId,
@@ -157,6 +165,8 @@ function parseMetaPlatform(source: WorkbookSource, periods: MediaPeriod[], batch
       sourceSheet: 'Brand x Month (spend)',
       sourceRow: index + 2,
       platform: 'Meta Ads' as const,
+      account: text(value(row,'Account'))==='Hour Choice' ? 'Hour Choice' as const : text(value(row,'Account'))==='Rivoli Group' ? 'Rivoli Group' as const : undefined,
+      fullMonthVerified: !known.isPartialPeriod && /^yes$/i.test(text(value(row,'Full month verified'))),
       brand: text(value(row, 'Brand')),
       segment: text(value(row, 'Segment')),
       spend: numberValue(value(row, 'Spend (AED)')),

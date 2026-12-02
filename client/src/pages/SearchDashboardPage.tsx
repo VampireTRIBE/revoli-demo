@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AwaitingLine } from '../components/v2/Reporting';
 import { GeoDashboardPage } from './GeoDashboardPage';
 import '../styles/bizcom-v2.css';
 
@@ -14,7 +15,7 @@ export function SearchDashboardPage() {
       <button role="tab" aria-selected={panel === 'classic'} className={panel === 'classic' ? 'selected' : ''} onClick={() => setParams({panel:'classic'})}>Classic search</button>
       <button role="tab" aria-selected={panel === 'ai'} className={panel === 'ai' ? 'selected' : ''} onClick={() => setParams({panel:'ai'})}>AI search</button>
     </div>
-    {panel === 'classic' ? <div role="tabpanel" className="v2-search-await"><span className="v2-awaiting-dot"/><span><b>AWAITING</b> Classic search source workbook and approved definitions have not been supplied. Owner: TBL / Search team.</span></div>
+    {panel === 'classic' ? <div role="tabpanel"><AwaitingLine status="not supplied" source="Classic search source workbook and approved definitions have not been supplied." owner="Search team"/></div>
       : <div role="tabpanel" className="v2-search-ai"><div className="v2-competition-source">AI SEARCH · Union Coop · CLEO imported observations · unscored context</div><GeoDashboardPage /></div>}
   </section>;
 }

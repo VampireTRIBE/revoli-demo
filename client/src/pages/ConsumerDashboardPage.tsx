@@ -41,13 +41,13 @@ function ConsumerContent({data}:{data:ConsumerDashboard}) {
   return <>
     <div className="consumer-period"><b>{data.periodLabel}</b>{data.partial?<span>Partial period — excluded from comparisons and flags</span>:null}{data.biggestMover?<small>Biggest mover: {data.biggestMover.label} intake {deltaPct(data.biggestMover.deltaVsPreviousMonth)}</small>:null}</div>
     <div className="consumer-card-grid">{cards.map(([label,value,note],index)=><article className="consumer-card" key={label}><span>{label}</span><strong>{value}</strong><p>{note}</p>{index<4?<MiniTrend values={index===0?data.series.map(r=>r.monthlyBuyers):index===1?data.series.map(r=>r.firstTimePurchasers):index===2?data.series.map(r=>r.observedRepeatPercent*100):[]}/>:null}</article>)}</div>
-    <AwaitingLine source="Thirty31North order-level export required for 6/12-month repeat purchasing and customer lifetime value." owner="Thirty31North"/>
+    <AwaitingLine status="not supplied" source="Thirty31North order-level export required for 6/12-month repeat purchasing and customer lifetime value." owner="Thirty31North"/>
     <section className="consumer-panel"><h3>Monthly customer trend</h3><p>September is partial and remains excluded from deltas. Counts and percentages use separate panels, never a dual axis.</p>
       <h4>First-time purchasers and monthly buyers</h4><ResponsiveContainer width="100%" height={190}><LineChart data={trend}><CartesianGrid strokeDasharray="3 3" stroke="var(--v2-line)"/><XAxis dataKey="month"/><YAxis/><Tooltip/><Line type="linear" dataKey="intake" name="First-time purchasers" stroke="#141413" strokeWidth={2} connectNulls={false}/><Line type="linear" dataKey="buyers" name="Monthly buyers" stroke="#5A646E" strokeWidth={2} connectNulls={false}/></LineChart></ResponsiveContainer>
       <h4>Observed repeat share (approximate; GA4 privacy rounding)</h4><ResponsiveContainer width="100%" height={150}><LineChart data={trend}><XAxis dataKey="month"/><YAxis tickFormatter={(v:number)=>`${v}%`}/><Tooltip/><Line type="linear" dataKey="repeat" name="Observed repeat %" stroke="#141413" strokeWidth={2} connectNulls={false}/></LineChart></ResponsiveContainer>
     </section>
     <section className="consumer-panel"><div className="consumer-panel-heading"><div><h3>Aligned</h3><p>Monthly Media spend beside first-time purchaser intake. Separate sources; not one calculation.</p></div><span>Supported pair</span></div><div className="consumer-aligned">{data.aligned.map((row)=><div key={row.month}><b>{row.label.replace(' 2026','')}</b><span>{row.mediaSpendAed==null?'Spend N/A':`AED ${row.mediaSpendAed.toLocaleString()}`}</span><span>{row.firstTimePurchasers.toLocaleString()} first-time purchasers</span></div>)}</div></section>
-    <AwaitingLine source="First-touch purchase-channel values required for spend versus purchases by first-touch channel." owner="GA4 team"/>
+    <AwaitingLine status="not supplied" source="First-touch purchase-channel values required for spend versus purchases by first-touch channel." owner="GA4 team"/>
     <details className="consumer-method"><summary>Coverage and calculation notes</summary><ul>{data.limitations.map((item)=><li key={item}>{item}</li>)}</ul><p>Source: {data.sourceFile}. Displayed values are imported or use the existing Media spend calculation for the aligned monthly view.</p></details>
   </>;
 }
@@ -60,7 +60,7 @@ const deltaPct=(value:number|null)=>value==null?'N/A':`${value>0?'+':''}${(value
 interface UnionCoopComments { available:boolean; sourceFile:string; reason:string|null; categories:Array<{category:string;count:number}>; total:number|null; year:number;month:number; }
 function UnionCoopCommentContent({data,error,loading}:{data?:UnionCoopComments;error:boolean;loading:boolean}) {
   if (loading) return <div className="v2-highlights-loading" role="status">Loading approved Union Coop comment counts...</div>;
-  if (error || !data?.available) return <AwaitingLine source={data?.reason ?? 'Union Coop monthly comment-type export has not been supplied; no category counts can be reported.'} owner="TBL" />;
+  if (error || !data?.available) return <AwaitingLine status={error?"load failed":"no matching records"} sourceKey={error?undefined:"comments"} suppliedStatus="incomplete source" source={data?.reason ?? (error?'Union Coop comment counts could not be retrieved from the API.':'Union Coop monthly comment-type counts unavailable in the active import.')} owner="TBL" />;
   return <div className="consumer-card-grid" aria-label="Imported Union Coop comment categories">
     {data.categories.map((item)=><article className="consumer-card" key={item.category}><span>{item.category}</span><strong>{item.count.toLocaleString('en-US')}</strong><p>Counted comments · approved monthly import</p></article>)}
     <p className="v2-section-source">Source: {data.sourceFile}. Period: {data.year}-{String(data.month).padStart(2,'0')}. No sentiment or success assessment is inferred.</p>

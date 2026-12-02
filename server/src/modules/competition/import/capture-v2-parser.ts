@@ -1,6 +1,8 @@
+import { parseCsv, tableRecords } from '../../creative/import/csv-parser.js';
 import path from 'node:path';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import AdmZip from 'adm-zip';
+import { createHash } from 'node:crypto';
 import XLSX from 'xlsx';
 import { dateOnlyDifference } from '../calculations/competition-calculations.js';
 import { groupCompetitionFormat, groupCompetitionTheme } from '../config/competition.config.js';
@@ -32,7 +34,8 @@ function isoDate(value:string):string|null {
     const dt=new Date(Date.UTC(year,month-1,day));
     return dt.getUTCDate()===day&&dt.getUTCMonth()+1===month&&dt.getUTCFullYear()===year?dt.toISOString().slice(0,10):null;
   }
-  const dt=new Date(value);return Number.isFinite(dt.getTime())?dt.toISOString().slice(0,10):null;
+  // Workbook and archive labels are calendar dates, independent of the host timezone.
+  const dt=new Date(`${value} UTC`);return Number.isFinite(dt.getTime())?dt.toISOString().slice(0,10):null;
 }
 function captureFromFilename(name:string):string|null {
   const m=/(\d{1,2})[-_ ]?(Oct|Nov|Dec|Sep|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug)[-_ ]?(20\d{2})/i.exec(name);
@@ -90,12 +93,40 @@ function assetEntries(book:XLSX.WorkBook,sourceFile:string,config:CompetitionCon
   return {gallery,screenshots:gallery.map((g)=>({ref:g.thumbnailFile,assetFile:g.thumbnailFile,assetUrl:g.assetUrl,libraryIds:[g.libraryId],multiAd:false,associationVerified:true}))};
 }
 /** Only a clearly labelled reported population is loaded; sample size is separate. */
+function loadIndexedGallery(file:string,config:CompetitionConfig,captureDate:string,observations:CompetitionObservation[]) {
+  const archivePaths=readdirSync(path.dirname(file)).filter(name=>/gallery.*\.zip$/i.test(name)&&captureFromFilename(name)===captureDate);
+  return archivePaths.flatMap(name=>{
+  const archive=new AdmZip(path.join(path.dirname(file),name));
+  const index=archive.getEntry('index.csv');
+  if(!index)throw new Error('Supplied competitor gallery index.csv missing');
+  const records=tableRecords(parseCsv(index.getData().toString('utf8').replace(/^\uFEFF/,'')));
+  const sidecar=path.join(path.dirname(file),name.replace(/\.zip$/i,'.library-ids.csv'));
+  const bindings=existsSync(sidecar)?tableRecords(parseCsv(readFileSync(sidecar,'utf8'))):[];
+  const knownIds=new Set(observations.filter(ad=>ad.libraryIdAvailable!==false).map(ad=>ad.libraryId));
+  return records.filter(r=>r.Brand===config.label&&isoDate(r.Capture??'')===captureDate).map(r=>{
+    const assetFile=r.File??'';
+    if(!/^[a-z0-9_-]+\.png$/i.test(assetFile))throw new Error('Unsafe gallery filename');
+    const entry=archive.getEntry(assetFile);
+    if(!entry||entry.isDirectory)throw new Error(`Supplied gallery file missing: ${assetFile}`);
+    const buffer=entry.getData();
+    if(!buffer.length||buffer.length>12_000_000)throw new Error(`Invalid gallery image: ${assetFile}`);
+    const directory=path.resolve(resolveCompetitionAssetDirectory(),config.id,captureDate);
+    mkdirSync(directory,{recursive:true});writeFileSync(path.join(directory,assetFile),buffer);
+    // Sidecar records IDs transcribed from the supplied image itself; hash binds the evidence to this exact image.
+    const digest=createHash('sha256').update(buffer).digest('hex');
+    const verified=bindings.filter(b=>b.File===assetFile&&b.Brand===config.label&&isoDate(b.Capture??'')===captureDate&&b.SHA256===digest).map(b=>b['Library ID']??'');
+    const libraryIds=[...new Set([r['Library ID']??'',...verified])].filter(id=>knownIds.has(id));
+    return {ref:r['Theme / caption']??assetFile,assetFile,assetUrl:`/competition/assets/${config.id}/${captureDate}/${assetFile}`,libraryIds,multiAd:libraryIds.length>1,associationVerified:true};
+  });
+  });
+}
 function reportedPopulation(book:XLSX.WorkBook):number|null {
   const sheetName=book.SheetNames.find((name)=>/read\s*me|readme/i.test(name));
   const sheet=sheetName?book.Sheets[sheetName]:undefined;
   if(!sheet)return null;
   const cells=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:false}).flat().map(text).join(' ');
   const expressions=[
+    /transparency center reports\s*[~≈]\s*(\d[\d,]*)\s+ads/i,
     /(?:google|transparency\s+center)\s+reports?\s*(?:approximately|about|around)?\s*[~≈]?\s*(\d[\d,]*)\s+ads/i,
     /reported\s+(?:ads|total|population|count)\s*[:=]?\s*[~≈]?\s*(\d[\d,]*)/i,
     /[~≈]\s*(\d[\d,]*)\s+reported\s+(?:ads|creatives)/i,
@@ -110,7 +141,7 @@ function signedHighlights(book:XLSX.WorkBook,config:CompetitionConfig):string[] 
     const brand=get(r,'Brand','Competitor','Client');
     const flag=get(r,'Signed','Signed flag','Approved','Status');
     const sentence=get(r,'Sentence','Highlight','Bullet','Text');
-    if(!sentence||!['yes','signed','approved','true','1'].includes(flag.toLowerCase()))return [];
+    if(!sentence||flag.toLowerCase()!=='yes')return [];
     if(brand&&!`${config.label} ${config.metaPage} ${config.clientLabel}`.toLowerCase().includes(brand.toLowerCase())&&!brand.toLowerCase().includes(config.label.toLowerCase()))return [];
     return [sentence];
   });
@@ -144,7 +175,7 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
       channel=rowChannel;
       const rowDate:string=isoDate(get(r,'Capture date','Capture Date'))??captureDate;
       const format=get(r,'Format','Ad format','Type');
-      const page=get(r,'Competitor / Meta page','Competitor','Meta page');
+      const page=get(r,'Meta page','Competitor / Meta page','Competitor');
       if(page&&!`${config.label} ${config.metaPage} ${config.id}`.toLowerCase().includes(page.toLowerCase())&&!page.toLowerCase().includes(config.label.toLowerCase())){
         if(/carrefour|lulu|edit/i.test(page))continue;
       }
@@ -169,11 +200,18 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
         theme:theme||null,themeGroup:groupCompetitionTheme(config,theme||null),featuredBrandProduct:get(r,'Featured brand / product','Brand','Product')||null,
         adText:get(r,'Ad text (short)','Creative / copy (short)','Ad text')||null,clickDestination:safeDestination(get(r,'Click destination','Destination')),language:get(r,'Language')||null,
         screenshotRef:get(r,'Screenshot ref','Screenshot batch','Shot')||null,screenshot:null,payerVerified:get(r,'Payer (verified)','Verified payer')||null,
+        capturedStartDate:start,adsInCluster:rowChannel==='Meta'?(numeric(get(r,'Ads in cluster'))??1):null,
+        newCaptureState:!hasCapturedId?null:/^yes$/i.test(newFlag)?'Yes':/^no(?:[- ]survivor)?$/i.test(newFlag)?'No-survivor':null,
         newSincePreviousCapture:hasCapturedId && /^yes$/i.test(newFlag),sourceFile:filename,sourceSheet:sheetName,sourceRow:index+2});
     }
     if(!observations.length)continue;
     if(observations.some((r)=>r.channel!==channel))throw new Error(`Mixed Google/Meta rows in V2 register ${sheetName}; separate channel-specific register sheets required.`);
     const {gallery,screenshots}=assetEntries(book,file,config,captureDate,observations,channel);
+    if(channel==='Meta'&&config.clientId==='union-coop') screenshots.push(...loadIndexedGallery(file,config,captureDate,observations));
+    for(const ad of observations) {
+      const match=screenshots.find(shot=>shot.associationVerified&&shot.libraryIds.includes(ad.libraryId));
+      if(match) ad.screenshot=match;
+    }
     const importedThemeMix:MixRow[]=[];
     const themeSheet=book.SheetNames.find((name)=>/theme mix/i.test(name));
     if(themeSheet){
@@ -225,7 +263,7 @@ export function parseCompetitionCaptureV2(file:string,config:CompetitionConfig):
       launchesSincePreviousCapture:newCount??(observations.some((r)=>r.newSincePreviousCapture)?observations.filter((r)=>r.newSincePreviousCapture).length:undefined),
       captureDeltaNote,reportedPopulation:reportedCount,sampleSize:observations.length,highlights:signedHighlights(book,config),
       audit:{sourceRows:sourceRows.length,acceptedRows:observations.length,malformedRows,duplicateRows,conflictingDuplicateRows:0,
-        daysRunningDiscrepancies:observations.filter((r)=>r.daysRunningDiscrepancy).length,verifiedScreenshotAssociations:gallery.length,unverifiedScreenshotAssociations:0}});
+        daysRunningDiscrepancies:observations.filter((r)=>r.daysRunningDiscrepancy).length,verifiedScreenshotAssociations:observations.filter(r=>r.screenshot?.associationVerified).length,unverifiedScreenshotAssociations:0}});
   }
   return captures;
 }

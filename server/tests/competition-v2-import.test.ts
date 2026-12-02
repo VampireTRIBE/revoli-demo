@@ -19,6 +19,17 @@ const carrefour=competitionConfigs.find((c)=>c.id==='carrefour-uae')!;
 const lulu=competitionConfigs.find((c)=>c.id==='lulu-hypermarket')!;
 
 describe('Competition V2 import contract',()=>{
+  it('preserves calendar dates from named-month labels and archive filenames',()=>{
+    const file=create('EDIT-Google-Capture1-18Nov2026.xlsx',{
+      'EDIT Register':[
+        {Channel:'Google',Format:'Search RSA','Start date':'17 Nov 2026','Library ID':'1234567890'},
+      ],
+    });
+    const [capture]=parseCompetitionCaptureV2(file,edit);
+    expect(capture?.captureDate).toBe('2026-11-18');
+    expect(capture?.observations[0]?.startDate).toBe('2026-11-17');
+    expect(capture?.observations[0]?.calculatedDaysRunning).toBe(1);
+  });
   it('retains Google reported population distinct from sampled rows and does not invent Library IDs',()=>{
     const file=create('EDIT-Google-Capture1-18Nov2026.xlsx',{
       'Read Me':[{Notes:'Google reports ~200 ads; 30 logged creatives in sample'}],

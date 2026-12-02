@@ -1,3 +1,5 @@
+import { ApprovedAssetImage } from '../../../components/ApprovedAssetImage';
+import { http } from '../../../api/http';
 import type { CreativePost } from '../../../types/creative';
 
 export function CreativeGallery({ posts }: { posts: CreativePost[] }) {
@@ -7,7 +9,7 @@ export function CreativeGallery({ posts }: { posts: CreativePost[] }) {
       const content = <article className="creative-post-card">
         <div className="creative-media">
           {post.imageUrl
-            ? <img className="creative-image" src={post.imageUrl} alt={title} loading="lazy" />
+            ? <ApprovedAssetImage className="creative-image" src={post.imageUrl.startsWith("/creative/assets/")?http.getUri({url:post.imageUrl}):post.imageUrl} alt={title} loading="lazy" />
             : <div className="creative-placeholder" aria-label="Image not available">Image not available</div>}
           <span className={`creative-type-badge ${post.postType.toLowerCase()}`}>{post.postType.toUpperCase()}</span>
           {post.giveaway ? <span className="creative-giveaway-badge">Giveaway</span> : null}

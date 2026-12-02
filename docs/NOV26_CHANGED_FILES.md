@@ -1,0 +1,81 @@
+# Changed file inventory
+
+## Modified
+- `README.md`
+- `client/src/components/v2/Reporting.tsx`
+- `client/src/features/competition/components/ContextualCompetition.tsx`
+- `client/src/features/competition/hooks/use-competition-data.ts`
+- `client/src/features/creative/cleo/CleoMarketPanel.tsx`
+- `client/src/features/media/components/CampaignSection.tsx`
+- `client/src/features/media/components/Ga4Channels.tsx`
+- `client/src/features/media/components/MediaConsumerAlignment.tsx`
+- `client/src/features/media/components/OverviewCards.tsx`
+- `client/src/features/media/components/PlatformComparisonTable.tsx`
+- `client/src/features/media/components/UnionCoopMediaSections.tsx`
+- `client/src/features/reads/TblReadsStrip.tsx`
+- `client/src/layouts/AppLayout.tsx`
+- `client/src/pages/CreativeDashboardPage.tsx`
+- `client/src/pages/MediaDashboardPage.tsx`
+- `client/src/pages/UnionCoopMediaView.tsx`
+- `client/src/styles/bizcom-v2.css`
+- `client/src/types/creative.ts`
+- `client/src/types/media.ts`
+- `client/src/types/reads.ts`
+- `server/package.json`
+- `server/src/config/database.ts`
+- `server/src/modules/competition/import/capture-v2-parser.ts`
+- `server/src/modules/competition/import/edit-capture-two-parser.ts`
+- `server/src/modules/competition/services/competition.service.ts`
+- `server/src/modules/consumer/services/consumer.service.ts`
+- `server/src/modules/consumer/services/union-comments.service.ts`
+- `server/src/modules/creative/cleo/cleo-import.ts`
+- `server/src/modules/creative/services/creative.service.ts`
+- `server/src/modules/creative/types/creative.types.ts`
+- `server/src/modules/media/import/import.service.ts`
+- `server/src/modules/media/services/media-data.service.ts`
+- `server/src/modules/media/services/media-supplements.service.ts`
+- `server/src/modules/reads/controllers/reads.controller.ts`
+- `server/src/modules/reads/services/reads.service.ts`
+- `server/src/modules/reads/types/reads.types.ts`
+- `server/src/server.ts`
+- `server/tests/consumer-reads-api.test.ts`
+
+## Added
+- `client/src/features/creative/components/VerifiedOctoberPanel.tsx`
+- `docs/NOV26_IMPLEMENTATION_REPORT.md`
+- `docs/NOV26_SOURCE_CHECKS.txt`
+- `docs/feedback/Bizcom-Build-Feedback-26-Nov-2026.pptx`
+- `docs/feedback/Competition-Capture-Import-Spec-v2.docx`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-01-CarrefourFriday-BiggerThanEver.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-02-CarrefourFriday-Store.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-03-NEWC4-NewUser-100AED.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-04-App-Install.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-05-Delivery-50mins.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-06-Supplier-Barakat-1.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-07-Supplier-Barakat-2.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-08-Supplier-Haircare-AR.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-09-Supplier-Schwarzkopf.png`
+- `server/data/competition-assets/carrefour-uae/2026-11-18/CF-10-Delivery-App-35k.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-01-GetFit-Carousel.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-02-GetFit-Offers.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-03-inMinutes.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-04-inMinutes-Dairy.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-05-Savers-AlAin.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-06-Savers-AbuDhabi.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-07-ConnectTech-WhatsApp.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-08-GlamUp-Beauty.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-09-Fragrance.png`
+- `server/data/competition-assets/lulu-hypermarket/2026-11-18/LULU-10-Beauty-Routine.png`
+- `server/src/config/imported-data.ts`
+- `server/src/import-data.ts`
+- `server/src/modules/creative/import/souqs-top3.ts`
+- `server/src/modules/creative/import/verified-october.ts`
+- `server/tests/nov26-imports.test.ts`
+- `spreadsheets data/competition/union-coop/UnionCoop-Competitor-Gallery-18Nov2026.zip`
+- `spreadsheets data/creative/souqs/Souqs-Top3-Import-Template.xlsx`
+- `spreadsheets data/creative/union-coop/UnionCoop-October-2026-Verified-Import.xlsx`
+- `spreadsheets data/highlights/tbl/TBL-Highlights-Import-v2-26Nov2026.xlsx`
+- `tools/verify_nov26_sources.py`
+
+## Original files absent
+None.

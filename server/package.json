@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/server.js",
     "test": "vitest run",
-    "lint": "eslint src tests --max-warnings=0"
+    "lint": "eslint src tests --max-warnings=0",
+    "import:data": "tsx src/import-data.ts"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",

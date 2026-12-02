@@ -1,5 +1,6 @@
 import type { ClientSession, FilterQuery } from 'mongoose';
 import { databaseReady } from '../../../config/database.js';
+import { parsePeriod, monthName } from '../utils/period-utils.js';
 import type { CampaignRecord, MediaDataset, MediaFilter, OrganicRecord, PlatformRecord, SiteRecord } from '../types/media.types.js';
 import { MediaImportBatchModel } from '../models/media-import-batch.model.js';
 import { MediaCampaignModel, MediaOrganicModel, MediaPlatformModel, MediaSiteModel } from '../models/media-record.models.js';
@@ -21,8 +22,8 @@ export async function readDataset(filter: MediaFilter): Promise<MediaDataset | n
     MediaCampaignModel.find(query).lean<CampaignRecord[]>(),
     MediaImportBatchModel.find({ status: { $in: ['COMPLETED', 'COMPLETED_WITH_WARNINGS'] } }).lean(),
   ]);
-  if (platforms.length + site.length + organic.length === 0) return null;
-  const periodMap = new Map(site.map((record) => [record.periodKey, {
+  if (platforms.length + site.length + organic.length + campaigns.length === 0) return null;
+  const periodMap = new Map([...site,...organic,...platforms].map((record) => [record.periodKey, {
     year: record.year,
     month: record.month,
     monthLabel: record.monthLabel,
@@ -32,6 +33,11 @@ export async function readDataset(filter: MediaFilter): Promise<MediaDataset | n
     isPartialPeriod: record.isPartialPeriod,
     sourcePeriodLabel: record.sourcePeriodLabel,
   }]));
+  for (const row of campaigns) {
+    if (!row.year || !row.month || !row.periodKey || periodMap.has(row.periodKey)) continue;
+    const period = parsePeriod(`${monthName(row.month)} ${row.year}`, true);
+    if (period) periodMap.set(row.periodKey, period);
+  }
   return {
     periods: [...periodMap.values()].sort((a, b) => a.periodKey.localeCompare(b.periodKey)),
     platforms,
@@ -51,15 +57,19 @@ export async function persistDataset(dataset: MediaDataset, batch: Record<string
   if (dataset.organic.length) await MediaOrganicModel.insertMany(dataset.organic, { session });
 }
 
-export async function removePeriods(periodKeys: string[], session: ClientSession) {
-  const query = { periodKey: { $in: periodKeys } };
-  await Promise.all([
-    MediaPlatformModel.deleteMany(query, { session }),
-    MediaSiteModel.deleteMany(query, { session }),
-    MediaOrganicModel.deleteMany(query, { session }),
-    MediaCampaignModel.deleteMany(query, { session }),
-    MediaImportBatchModel.deleteMany({ periodKeys: { $in: periodKeys } }, { session }),
-  ]);
+export async function removePeriods(periodKeys: string[], session: ClientSession,dataset:MediaDataset) {
+  const included=new Set(periodKeys);
+  // Replace only supplied dataset scopes. Keep unrelated site, organic and
+  // paid records and keep previous batch audit manifests. No parallel work in a transaction.
+  const paidScopes=new Map(dataset.platforms.filter(r=>included.has(r.periodKey)).map(r=>[`${r.periodKey}|${r.platform}`,{periodKey:r.periodKey,platform:r.platform}]));
+  for(const query of paidScopes.values())await MediaPlatformModel.deleteMany(query,{session});
+  const siteKeys=[...new Set(dataset.site.filter(r=>included.has(r.periodKey)).map(r=>r.periodKey))];
+  if(siteKeys.length)await MediaSiteModel.deleteMany({periodKey:{$in:siteKeys}},{session});
+  const organicKeys=[...new Set(dataset.organic.filter(r=>included.has(r.periodKey)).map(r=>r.periodKey))];
+  if(organicKeys.length)await MediaOrganicModel.deleteMany({periodKey:{$in:organicKeys}},{session});
+  const campaignScopes=new Map(dataset.campaigns.filter(r=>r.periodKey&&included.has(r.periodKey)).map(r=>[`${r.periodKey}|${r.platform}`,{periodKey:r.periodKey,platform:r.platform}]));
+  for(const query of campaignScopes.values())await MediaCampaignModel.deleteMany(query,{session});
+  for(const row of dataset.campaigns.filter(r=>!r.periodKey))await MediaCampaignModel.deleteMany({platform:row.platform,year:row.year,periodKey:{$exists:false},campaign:row.campaign},{session});
 }
 
 export async function findDuplicatePeriods(periodKeys: string[]): Promise<string[]> {

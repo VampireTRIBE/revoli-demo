@@ -145,8 +145,9 @@ export async function getMediaKpiHistory(filter: MediaFilter) {
     const itemRevenue=siteRows.length?sum(siteRows,(row)=>row.revenue):null;
     const platformClaims=platformRows.length?sum(platformRows,(row)=>row.claims):null;
     const sitePurchases=siteRows.length?sum(siteRows,(row)=>row.itemsPurchased):null;
-    return {year:period.year,month:period.month,label:period.monthLabel,partial:period.isPartialPeriod,
-      spend, itemRevenue, coverage:spend!==null&&spend>0&&itemRevenue!==null?itemRevenue/spend:null,
+    const completeSpendCoverage = !filter.brand?.length && !filter.segment?.length && !period.isPartialPeriod && platformRows.every(row=>row.fullMonthVerified===true&&row.account!==undefined&&!row.isPartialPeriod) && ["Google", "Rivoli Group", "Hour Choice"].every(account => platformRows.some(row=>row.account===account && row.fullMonthVerified===true && !row.isPartialPeriod));
+    return {year:period.year,month:period.month,label:period.monthLabel,partial:period.isPartialPeriod,completeSpendCoverage,
+      spend, itemRevenue, coverage:completeSpendCoverage&&spend!==null&&spend>0&&itemRevenue!==null?itemRevenue/spend:null,
       platformCostPerClaim:spend!==null&&platformClaims!==null&&platformClaims>0?spend/platformClaims:null,
       siteAov:itemRevenue!==null&&sitePurchases!==null&&sitePurchases>0?itemRevenue/sitePurchases:null,
       platformClaims,sitePurchases};

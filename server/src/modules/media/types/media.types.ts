@@ -25,6 +25,8 @@ export interface PlatformRecord extends MediaPeriod {
   sourceSheet: string;
   sourceRow: number;
   platform: 'Google Ads' | 'Meta Ads';
+  account?: 'Google' | 'Rivoli Group' | 'Hour Choice';
+  fullMonthVerified?: boolean;
   brand: string;
   segment: string;
   spend: number;

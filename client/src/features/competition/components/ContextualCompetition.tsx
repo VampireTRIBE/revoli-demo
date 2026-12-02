@@ -1,3 +1,4 @@
+import { ApprovedAssetImage } from '../../../components/ApprovedAssetImage';
 /* eslint-disable react-refresh/only-export-components */
 import { ChevronDown, ExternalLink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +9,8 @@ import { competitionAssetUrl } from '../services/competition-api';
 import { CompetitionSourceLabel } from './CompetitionSourceLabel';
 import { CompetitionChannelChip } from './CompetitionChannelChip';
 import { MediaCompetitionPanel } from './MediaCompetitionPanel';
+import { AwaitingLine } from '../../../components/v2/Reporting';
+import { LaunchTimeline } from './LaunchTimeline';
 import '../../../styles/reference-competition.css';
 
 export type CompetitionContextView = 'creative' | 'media' | 'consumer' | 'search';
@@ -35,7 +38,7 @@ export function useContextualCompetition(clientId: string, year?: number, month?
 
   // A brand switch must not request or briefly display a prior client's capture.
   const activeCompetitor = approvedClient && options.data?.competitors.some((item) => item.id === selectedCompetitor) ? selectedCompetitor : undefined;
-  const dashboard = useCompetitionDashboard({ year, month: month || undefined, competitor: activeCompetitor, captureDate, channel });
+  const dashboard = useCompetitionDashboard({ competitor: activeCompetitor, captureDate, channel });
   return {
     clientId,
     year,
@@ -106,11 +109,13 @@ export function CompetitionDropdown({ context }: { context: CompetitionContextSt
 }
 
 export function ContextualCompetitionPanel({ context, view }: { context: CompetitionContextState; view: CompetitionContextView }) {
-  if (!context.selectedCompetitor) return null;
+  const zoneRef = useRef<HTMLElement>(null);
+  useEffect(() => { if (context.selectedCompetitor) zoneRef.current?.scrollIntoView?.({block:"start"}); }, [context.selectedCompetitor]);
+  if (!context.selectedCompetitor) return <p className="v2-competition-idle">Competition · Off - own performance</p>;
   const data = context.dashboard.data;
   const allDates = data?.capture.allAvailableDates ?? [];
   const showCaptureSelector = allDates.length > 1 || Boolean(data && !data.available && allDates.length);
-  return <section className="competition-context-panel competition-mt" aria-label={`${view.charAt(0).toUpperCase() + view.slice(1)} Competition context`}>
+  return <section ref={zoneRef} className="competition-context-panel competition-mt v2-dark-zone" aria-label={`${view.charAt(0).toUpperCase() + view.slice(1)} Competition context`}>
     <div className="v2-competition-source" role="note">COMPETITOR VIEW · Viewing {data?.competitor.label ?? context.options.data?.competitors.find((item) => item.id === context.selectedCompetitor)?.label ?? 'selected competitor'} · {context.channel === 'Google' ? 'Google Ads Transparency Center' : 'Meta Ad Library'} · activity, not spend{data?.capture.date ? ` · ${formatDate(data.capture.date)}` : ''}</div>
     <div className="competition-context-heading">
       <div><h3>{view.charAt(0).toUpperCase() + view.slice(1)} Competition</h3><CompetitionChannelChip channel={context.channel}/><p>{data?.competitor.label ?? 'Selected competitor'}{context.channel === 'Meta' && data?.competitor.metaPage ? ` · Meta page ${data.competitor.metaPage}` : ''}</p></div>
@@ -120,7 +125,7 @@ export function ContextualCompetitionPanel({ context, view }: { context: Competi
           <button type="button" className={context.channel==='Google'?'selected':''} aria-pressed={context.channel==='Google'} onClick={()=>context.selectChannel('Google')}>Google</button>
         </div> : null}
         {showCaptureSelector ? <label><span>Capture</span><select value={context.captureDate ?? ''} onChange={(event) => context.selectCapture(event.target.value || undefined)}>
-          <option value="">Match page period</option>
+          <option value="">Latest capture</option>
           {allDates.map((date) => <option value={date} key={date}>{formatDate(date)}</option>)}
         </select></label> : null}
         <button type="button" onClick={context.close} aria-label="Close Competition panel"><X size={16} /> Close</button>
@@ -132,8 +137,8 @@ export function ContextualCompetitionPanel({ context, view }: { context: Competi
         : !data ? <CompetitionState>Choose a competitor.</CompetitionState>
           : !data.available ? <UnavailableContext data={data} allDates={allDates} onSelectCapture={context.selectCapture} />
             : <>
-              {data.signedHighlights?.length ? <div className="v2-competition-highlights"><strong>Highlights this month · {data.capture.date?.slice(0,7)}</strong>{data.signedHighlights.map((line,i)=><p key={i}>{line}</p>)}</div> : null}
-              <div className="competition-context-capture"><div><span>Selected capture</span><strong>{formatDate(data.capture.date)}</strong><small>{data.capture.matchesReportingPeriod ? 'Matches the page reporting month' : `Competition capture is independent of the ${formatMonth(context.year, context.month)} ${view} reporting period`}</small></div><CompetitionSourceLabel value={data.sourceLabel} /></div>
+              {data.signedHighlights?.length ? <div className="v2-competition-highlights"><strong>Highlights this month · {data.capture.date?.slice(0,7)}{context.clientId==='union-coop'?' · competitor market context':''}</strong>{data.signedHighlights.map((line,i)=><p key={i}>{line}</p>)}</div> : null}
+              <div className="competition-context-capture"><div><span>Selected capture</span><strong>{formatDate(data.capture.date)}</strong><small>{`Competition capture is independent of the ${formatMonth(context.year, context.month)} ${view} reporting period`}</small></div><CompetitionSourceLabel value={data.sourceLabel} /></div>
               {context.clientId === 'union-coop' ? <CreativeCompetitionView data={data} /> : <MediaCompetitionPanel data={data} />}
             </>}
   </section>;
@@ -174,17 +179,16 @@ function CreativeCompetitionView({ data }: { data: CompetitionDashboard }) {
         <p className="v2-section-definition">Only approved analyst-selected thumbnails from the matching capture.</p>
         {data.screenshots.length ? <div className="competition-gallery">{data.screenshots.map((screenshot) => <article className="competition-gallery-card" key={screenshot.ref}>
           <CompetitionImage screenshot={screenshot} label={screenshot.ref}/>
-          <div><h4>{screenshot.ref}</h4><small>{screenshot.libraryIds.length} linked ad ID(s)</small></div>
-        </article>)}</div> : <div className="v2-gallery-awaiting" role="status">AWAITING · Carrefour/LuLu approved gallery thumbnails have not been supplied. Owner: TBL.</div>}
+          <div><CompetitionChannelChip channel={data.channel}/><h4>{screenshot.ref}</h4>{screenshot.libraryIds.length>0?<small>{screenshot.libraryIds.length} linked ad ID(s)</small>:null}</div>
+        </article>)}</div> : <AwaitingLine status={data.galleryStatus==='supplied, not loaded'?'supplied, not loaded':data.galleryStatus==='not supplied'?'not supplied':'unverified'} source="Approved gallery for this capture" owner={data.galleryStatus==='not supplied'?'Creative team':'Tech team'}/>}
         <CompetitionSourceLabel value={data.sourceLabel}/>
       </section>
     </div>
     <section className="competition-card v2-capture-launches" aria-label="Launch waves">
       <CompetitionChannelChip channel={data.channel}/><h3>Launch waves</h3>
-      {launchGroups.length ? <div className="v2-launch-waves">{launchGroups.map((row) => <div key={row.startDate}><span>{formatDate(row.startDate)}</span><strong>{row.count} observed</strong></div>)}</div>
-        : <p className="v2-section-definition">No dated ad starts available for this capture; dates are not inferred.</p>}
+      <LaunchTimeline groups={launchGroups}/>
       <p className="v2-section-definition">First observation describes a capture change, not a stopped campaign or advertising result.</p>
-      {data.captureDeltaNote ? <p className="v2-section-source">Source delta sheet: {data.captureDeltaNote}</p> : null}
+      {data.captureComparison?<p>Readable IDs: {data.captureComparison.readableIds} · IDs not captured: {data.captureComparison.unreadableIds} · Survivors: {data.captureComparison.survivors??"n/a"} · Previous readable IDs: {data.captureComparison.previousReadableIds??"n/a"}</p>:null}{data.captureDeltaNote ? <p className="v2-section-source">Source delta sheet: {data.captureDeltaNote}</p> : null}
       <CompetitionSourceLabel value={data.sourceLabel}/>
     </section>
     <CreativeDetailTable data={data}/>
@@ -237,11 +241,12 @@ function CreativeDetailTable({ data }: { data: CompetitionDashboard }) {
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Library ID, format, theme, text or destination" />
         </label>
         <div className="competition-table-wrap" role="region" aria-label="Scroll ad register" tabIndex={0}>
-          <table><thead><tr><th>Library ID</th><th>Start date</th><th>Format</th><th>Theme</th><th>Language</th><th>Featured brand / product</th><th>Ad text</th><th>Destination</th></tr></thead>
+          <table><thead><tr><th>Thumbnail</th><th>Library ID</th><th>Start date</th><th>Format</th><th>Status</th><th>Platforms</th><th>Cluster</th><th>New since capture</th><th>Days running</th><th>Payer</th><th>Screenshot ref</th><th>Theme</th><th>Language</th><th>Featured brand / product</th><th>Ad text</th><th>Destination</th></tr></thead>
             <tbody>{rows.map((row,index) => <tr key={`${row.libraryId}-${index}`}>
+              <td>{row.screenshot?.associationVerified && row.screenshot.libraryIds.includes(row.libraryId) ? <ApprovedAssetImage className="v2-register-thumb" src={competitionAssetUrl(row.screenshot.assetUrl)} alt="Approved source screenshot" loading="lazy"/> : 'Not supplied'}</td>
               <td>{row.libraryIdAvailable === false ? '(not captured)' : row.libraryId}</td>
               <td>{row.startDateAvailable === false ? '(not captured)' : formatDate(row.startDate)}</td>
-              <td>{row.format}</td><td>{row.theme ?? 'N/A'}</td><td>{row.language ?? 'N/A'}</td>
+              <td>{row.format}</td><td>{row.status}</td><td>{row.platforms}</td><td>{row.adsInCluster??"Not captured"}</td><td>{row.newCaptureState??"Not captured"}</td><td>{row.startDateAvailable===false?"Not captured":row.calculatedDaysRunning}</td><td>{row.payerVerified??"Not captured"}</td><td>{row.screenshotRef??"Not captured"}</td><td>{row.theme ?? 'N/A'}</td><td>{row.language ?? 'N/A'}</td>
               <td>{row.featuredBrandProduct ?? 'N/A'}</td><td className="competition-copy-cell">{row.adText ?? 'N/A'}</td>
               <td>{row.clickDestination ? <a href={row.clickDestination} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /> Open</a> : 'N/A'}</td>
             </tr>)}</tbody>
@@ -255,13 +260,13 @@ function CreativeDetailTable({ data }: { data: CompetitionDashboard }) {
 
 function CompetitionImage({ screenshot, label }: { screenshot: CompetitionScreenshot; label: string }) {
   return screenshot.associationVerified
-    ? <img className="competition-image" src={competitionAssetUrl(screenshot.assetUrl)} alt={`${label}; ${screenshot.multiAd ? `full screenshot containing ${screenshot.libraryIds.length} ads` : 'ad screenshot'}`} loading="lazy" />
+    ? <ApprovedAssetImage className="competition-image" src={competitionAssetUrl(screenshot.assetUrl)} alt={`${label}; ${screenshot.multiAd ? `full screenshot containing ${screenshot.libraryIds.length} ads` : 'ad screenshot'}`} loading="lazy" />
     : <div className="competition-image-placeholder">Image not available</div>;
 }
 
 function UnavailableContext({ data, allDates, onSelectCapture }: { data: CompetitionDashboard; allDates: string[]; onSelectCapture: (value?: string) => void }) {
   return <div className="v2-gallery-awaiting" role="status">
-    <strong>AWAITING</strong> · {data.competitor.label}: {allDates.length ? 'No matching capture for the selected reporting month.' : 'No approved capture workbook has been supplied.'} Owner: TBL.
+    <AwaitingLine status={data.sourceStatus==='supplied, not loaded'?'supplied, not loaded':data.sourceStatus==='not supplied'?'not supplied':'unverified'} source={`${data.competitor.label}: selected capture unavailable.${allDates.length?' Choose another date.':''}`} owner={data.sourceStatus==='not supplied'?'Media team':'Tech team'}/>
     {allDates.length ? <button type="button" className="competition-alternative" onClick={() => onSelectCapture(allDates[0])}>Open available capture · {formatDate(allDates[0])}</button> : null}
     <CompetitionSourceLabel value={data.sourceLabel}/>
   </div>;
@@ -273,6 +278,4 @@ function CompetitionState({ children, error = false }: { children: React.ReactNo
 
 function formatDate(value: string | null): string { return value ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'N/A'; }
 function formatMonth(year?: number, month?: number): string { return year && month ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1))) : 'the selected page period'; }
-function formatNumber(value: number | null): string { return value == null ? 'N/A' : value.toLocaleString('en-US'); }
-function formatDecimal(value: number | null): string { return value == null ? 'N/A' : value.toFixed(1); }
 function formatPercent(value: number): string { return `${(value * 100).toFixed(0)}%`; }

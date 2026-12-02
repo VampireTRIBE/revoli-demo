@@ -1,3 +1,4 @@
+import { ApprovedAssetImage } from '../../../components/ApprovedAssetImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompetitionDashboard } from '../../../types/competition';
 import { competitionAssetUrl } from '../services/competition-api';
@@ -5,6 +6,8 @@ import { CompetitionSourceLabel } from './CompetitionSourceLabel';
 import { CompetitionChannelChip } from './CompetitionChannelChip';
 import { CountUpValue } from '../../../components/v2/CountUpValue';
 import './media-competition-wall.css';
+import { AwaitingLine } from '../../../components/v2/Reporting';
+import { LaunchTimeline } from './LaunchTimeline';
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -90,10 +93,10 @@ export function MediaCompetitionPanel({ data }: { data: CompetitionDashboard }) 
     </div>
     {supplierTheme ? <div className="v2-competition-supplier" role="note"><CompetitionChannelChip channel={data.channel}/><strong>{supplierTheme.count.toLocaleString('en-US')}</strong> ads tagged <b>{supplierTheme.label}</b> in the analyst's Theme Mix. This is a source classification, not a verified measure of competitor spend.</div> : null}
     {data.channel === 'Google' ? <section className="media-comp-google-formats" aria-label="Google format breakdown in sample"><CompetitionChannelChip channel={data.channel}/>
-      <div className="media-comp-wall-header"><h3>Google formats · logged sample</h3><p>Counts are drawn from the 30 captured creatives only. They are not population estimates.</p></div>
+      <div className="media-comp-wall-header"><h3>Google formats · logged sample</h3><p>Counts are drawn from the {data.sample?.logged??data.observations.length} captured creatives only. They are not population estimates.</p></div>
       <div className="media-comp-google-format-grid">{['Search','Local/Maps','Shopping','Display'].map((label) => {
         const count=data.formatMix.find((group)=>group.label===label)?.count ?? 0;
-        return <article key={label} className="media-comp-card"><span>{label}</span><strong><CountUpValue value={String(count)}/></strong><small>creatives in captured sample</small></article>;
+        return <article key={label} className="media-comp-card"><CompetitionChannelChip channel={data.channel}/><span>{label}</span><strong><CountUpValue value={String(count)}/></strong><small>creatives in captured sample</small></article>;
       })}</div>
       <div className="media-comp-google-payers"><strong>Verified payers in the sample</strong><div>{[...new Set(data.observations.map((ad)=>ad.payerVerified).filter((payer):payer is string=>Boolean(payer)))].map((payer)=><span key={payer}>{payer}: {data.observations.filter((ad)=>ad.payerVerified===payer).length}</span>)}</div></div>
       <CompetitionSourceLabel value={data.sourceLabel}/>
@@ -108,16 +111,16 @@ export function MediaCompetitionPanel({ data }: { data: CompetitionDashboard }) 
       {[1,2,3,4].map((rowNumber) => <div className="media-comp-wall-row" key={rowNumber}>
         <h4>{group[rowNumber]?.[0]?.title ?? `Gallery row ${rowNumber}`} <small>{group[rowNumber]?.length ?? 0} ads</small></h4>
         <div className="media-comp-wall-grid">{(group[rowNumber] ?? []).map((entry) => <article className="media-comp-wall-item" key={entry.libraryId}><CompetitionChannelChip channel={data.channel}/>
-          <img src={competitionAssetUrl(entry.assetUrl)} alt={`${entry.caption}, ${entry.chip}`} loading="lazy" />
+          <ApprovedAssetImage src={competitionAssetUrl(entry.assetUrl)} alt={`${entry.caption}, ${entry.chip}`} loading="lazy" />
           <div><h5>{entry.caption}</h5><p>{formatDate(entry.startDate)} · {entry.daysRunning} days · {entry.metaLine}</p><span className="media-comp-chip">{entry.chip}</span><small>Library ID: {entry.libraryId}</small></div>
         </article>)}{rowNumber === 4 ? <button ref={registerTriggerRef} type="button" className="media-comp-wall-tile" aria-haspopup="dialog" aria-controls="media-comp-register-dialog" onClick={openRegister}>
           <b>See all {data.observations.length} ads</b><span>Explore the entire source register</span>
         </button> : null}</div>
       </div>)}
       <CompetitionSourceLabel value={data.sourceLabel}/>
-    </section> : <div className="v2-gallery-awaiting" role="status">AWAITING · Competitor wall: approved analyst-selected thumbnails are not supplied for this {data.channel} capture. Owner: TBL. {data.sourceLabel}</div>}
+    </section> : <AwaitingLine status={data.galleryStatus==='supplied, not loaded'?'supplied, not loaded':data.galleryStatus==='not supplied'?'not supplied':'unverified'} source={`Approved competitor wall for this ${data.channel} capture`} owner={data.galleryStatus==='not supplied'?'Creative team':'Tech team'}/>}
     <div className="media-comp-split">
-      <section className="media-comp-card"><CompetitionChannelChip channel={data.channel}/><h3>Launch timeline</h3><p>Month of ad start in the selected register, not measured performance.</p>{launchWaves.length ? <div className="media-comp-history">{launchWaves.map(([month, count]) => <div key={month}><span>{month}</span><b>{count} ads</b></div>)}</div> : <p className="v2-gallery-awaiting">n/a: Per-ad start dates were not captured for the Google sample. No launch-wave timing is inferred.</p>}<CompetitionSourceLabel value={data.sourceLabel}/></section>
+      <section className="media-comp-card"><CompetitionChannelChip channel={data.channel}/><h3>Launch timeline</h3><p>Ad starts by date in the selected register, not measured performance.</p><LaunchTimeline groups={launchWaves.map(([startDate,count])=>({startDate,count}))}/><CompetitionSourceLabel value={data.sourceLabel}/></section>
       <section className="media-comp-card"><CompetitionChannelChip channel={data.channel}/><h3>Theme mix</h3>{campaignCount ? <p className="media-comp-campaign-tag">Campaign platform · {data.campaignPlatformMix.map((row)=>`${row.label}: ${row.count}`).join(" · ")} of {data.observations.length} ads</p> : <p className="media-comp-muted">Campaign platform: n/a (not supplied for this capture)</p>}
       <div className="media-comp-history">{data.themeMix.map((entry) => <div key={entry.label}><span>{entry.label}</span><b>{entry.count} ads</b><div className="media-comp-bar"><i style={{width:`${entry.count/maxTheme*100}%`}}/></div></div>)}</div><CompetitionSourceLabel value={data.sourceLabel}/></section>
     </div>
@@ -148,7 +151,7 @@ export function MediaCompetitionPanel({ data }: { data: CompetitionDashboard }) 
         <label>Start date <select value={startDate} onChange={(event)=>setStartDate(event.target.value)}><option value="">All dates</option>{options(data.observations.filter((ad) => ad.startDateAvailable !== false).map((ad)=>ad.startDate)).map((value)=><option key={value}>{value}</option>)}</select></label>
         <label>Campaign platform <select value={campaignPlatform} onChange={(event)=>setCampaignPlatform(event.target.value)}><option value="">All campaigns</option>{options(data.observations.map((ad)=>ad.campaignPlatform)).map((value)=><option key={value}>{value}</option>)}</select></label>
       </div><p>{filtered.length} matching ads from {data.observations.length} registered</p>
-      <div className="media-comp-table-scroll"><table><thead><tr><th>Library ID</th><th>Start date</th><th>Days</th><th>Theme</th><th>Format</th><th>Platforms</th><th>Campaign platform</th><th>Verified payer</th><th>Creative/copy</th><th>Capture ref</th><th>Destination</th></tr></thead><tbody>{filtered.map((ad)=><tr key={ad.libraryId}><td>{ad.libraryId.startsWith('not-captured-') ? '(not captured)' : ad.libraryId}</td><td>{ad.startDateAvailable === false ? 'n/a' : formatDate(ad.startDate)}</td><td>{ad.startDateAvailable === false ? 'n/a' : ad.calculatedDaysRunning}</td><td>{ad.theme ?? 'n/a'}</td><td>{ad.format}</td><td>{ad.platforms}</td><td>{ad.campaignPlatform ?? 'n/a'}</td><td>{ad.payerVerified ?? 'n/a (not supplied)'}</td><td>{ad.adText ?? ad.featuredBrandProduct ?? 'n/a (not captured)'}</td><td>{ad.screenshotRef ?? 'n/a'}</td><td>{ad.clickDestination ?? 'n/a'}</td></tr>)}</tbody></table></div><CompetitionSourceLabel value={data.sourceLabel}/>
+      <div className="media-comp-table-scroll"><table><thead><tr><th>Thumbnail</th><th>Library ID</th><th>Start date</th><th>Days</th><th>Status</th><th>Cluster</th><th>New since capture</th><th>Theme</th><th>Format</th><th>Platforms</th><th>Campaign platform</th><th>Verified payer</th><th>Creative/copy</th><th>Capture ref</th><th>Destination</th></tr></thead><tbody>{filtered.map((ad)=><tr key={ad.libraryId}><td>{ad.screenshot?.associationVerified&&ad.screenshot.libraryIds.includes(ad.libraryId) ? <ApprovedAssetImage className="v2-register-thumb" src={competitionAssetUrl(ad.screenshot.assetUrl)} alt="Approved gallery thumbnail" loading="lazy"/> : 'Not supplied'}</td><td>{ad.libraryId.startsWith('not-captured-') ? '(not captured)' : ad.libraryId}</td><td>{ad.startDateAvailable === false ? 'n/a' : formatDate(ad.startDate)}</td><td>{ad.startDateAvailable === false ? 'n/a' : ad.calculatedDaysRunning}</td><td>{ad.status}</td><td>{ad.adsInCluster??"Not captured"}</td><td>{ad.newCaptureState??"Not captured"}</td><td>{ad.theme ?? 'n/a'}</td><td>{ad.format}</td><td>{ad.platforms}</td><td>{ad.campaignPlatform ?? 'n/a'}</td><td>{ad.payerVerified ?? 'n/a (not supplied)'}</td><td>{ad.adText ?? ad.featuredBrandProduct ?? 'n/a (not captured)'}</td><td>{ad.screenshotRef ?? 'n/a'}</td><td>{ad.clickDestination ?? 'n/a'}</td></tr>)}</tbody></table></div><CompetitionSourceLabel value={data.sourceLabel}/>
       </div>
     </dialog>
   </div>;

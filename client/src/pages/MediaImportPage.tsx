@@ -5,6 +5,7 @@ import { mediaApi } from '../features/media/services/media-api';
 import { ErrorState } from '../features/media/components/StateCard';
 
 export function MediaImportPage() {
+  const [operatorKey,setOperatorKey]=useState('');
   const [file, setFile] = useState<File>();
   const [replaceExisting, setReplaceExisting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -12,7 +13,7 @@ export function MediaImportPage() {
   const mutation = useMutation({
     mutationFn: () => {
       if (!file) throw new Error('Choose a package first.');
-      return mediaApi.importPackage(file, replaceExisting);
+      return mediaApi.importPackage(file, replaceExisting,operatorKey);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['media'] }),
   });
@@ -24,6 +25,7 @@ export function MediaImportPage() {
         <button className="primary-button" onClick={() => input.current?.click()}><FileArchive size={16}/>{file ? 'Choose another file' : 'Choose package'}</button>
         {file && <div className="selected-file"><FileArchive size={18}/><div><strong>{file.name}</strong><span>{(file.size / 1024 / 1024).toFixed(2)} MB</span></div></div>}
         <label className="replace-check"><input type="checkbox" checked={replaceExisting} onChange={(event) => setReplaceExisting(event.target.checked)} /><span><strong>Replace existing period</strong>Use only for a corrected, already imported month. Replacement runs in one MongoDB transaction.</span></label>
+        <label>Import operator key (required in production)<input type="password" value={operatorKey} onChange={e=>setOperatorKey(e.target.value)} autoComplete="off"/></label>
         <button className="complete-button" disabled={!file || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? <RefreshCw className="spin-icon" size={16}/> : <ShieldCheck size={16}/>} {mutation.isPending ? 'Validating and reconciling…' : 'Complete import'}</button>
       </section>
       <section className="section-card workflow-card"><div className="section-eyebrow">What the engine checks</div><h2>Import safeguards</h2><ol>{['File and workbook detection','Required sheet and column validation','Period and partial-period detection','Numeric and label validation','Source total reconciliation','Duplicate-period protection','Atomic persistence or rollback'].map((item, index) => <li key={item}><span>{index + 1}</span>{item}</li>)}</ol></section>

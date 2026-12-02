@@ -3,7 +3,7 @@ export type CreativeScoringMode = 'disabled' | 'html-reference';
 export interface CreativeOptions {
   years: Array<{ year: number; months: Array<{ month: number; label: string; partial: boolean; coverageEnd: string }> }>;
   brandYears?: Record<string, Array<{ year: number; months: Array<{ month: number; label: string; partial: boolean; coverageEnd: string }> }>>;
-  brands: Array<{ id: string; label: string; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean }>;
+  brands: Array<{ id: string; label: string; clientId?: string; clientLabel?: string; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean }>;
   defaultSelection: { year: number; month: number; brand: string } | null;
   timezone: string;
 }
@@ -154,6 +154,7 @@ export interface PreparedCreativeCut {
 }
 
 export interface PreparedCreativeTopPost {
+  prose?: string | null;
   year: number;
   month: number;
   rank: number;
@@ -178,6 +179,8 @@ export interface PreparedCreativeTopPost {
 }
 
 export interface CreativeDashboard {
+  verifiedOctober?: {sourceFile:string;year?:number;month?:number;bandAssets?:Array<{platform:string;format:string;band:"Top"|"Core"|"Low";caption:string;thumbnail:string}>;history?:Array<{year:number;month:number;channels:Array<{platform:string;metric:string;october:string|number;september:string|number|null;delta:string|null;note:string|null}>}>;channels:Array<{platform:string;metric:string;october:string|number;september:string|number|null;delta:string|null;note:string|null}>;bands:Array<{platform:string;format:string;top:number;core:number;low:number;median:number|null;note:string|null}>;top:Array<{rank:number;platform:string;date:string;format:string;description:string;interactions:number|null;delivery:string;factors:string;thumbnail?:string|null;prose?:string|null}>;paid:Array<{name:string;spend:number;delivery:string;cost:string;note:string|null}>;contest:Array<{measure:string;value:string|number;note:string|null}>} | null;
+  souqTop3?: Array<{brand:string;period:string;rank:number;date:string;platform:string;format:string;caption:string;views:number|null;interactions:number|null;reach:string;factors:string;prose:string;thumbnail:string|null}>;
   filter: { year: number; month: number; brand: string };
   periodLabel: string;
   partial: boolean;
@@ -185,7 +188,7 @@ export interface CreativeDashboard {
   sourceLabel: string;
   scoringMode: CreativeScoringMode;
   creativeScore: null;
-  brand: { id: string; label: string; account: string | null; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean };
+  brand: { id: string; label: string; clientId?: string; clientLabel?: string; account: string | null; postLevelAvailable: boolean; paidPostLevelAvailable: boolean; accountLevelAvailable: boolean };
   accountLevel: {
     available: boolean;
     message: string | null;

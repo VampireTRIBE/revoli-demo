@@ -1,3 +1,5 @@
+import { getVerifiedMonths } from '../../creative/import/verified-october.js';
+import { importedData } from '../../../config/imported-data.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import XLSX from 'xlsx';
@@ -52,7 +54,12 @@ export interface Ga4Summary {year:number;month:number;netRevenueAed:number|null;
 /** Import the GA4 v4 workbook by its approved sheet schema, preserving signed
  * channel revenue (including unattributed refunds in Unassigned). Never use
  * item-revenue exports or daily Total purchasers as first-time purchasers. */
-export function getGa4V4(year?: number, month?: number) {
+export function getGa4V4(year?: number,month?:number) {
+  const data=importedData('ga4',parseGa4V4);
+  const within=(row:{year:number;month:number})=>(!year||row.year===year)&&(!month||row.month===month);
+  return {...data,channels:data.channels.filter(within),summaries:data.summaries.filter(within),itemPurchaseBreakdown:data.itemPurchaseBreakdown.filter(within)};
+}
+function parseGa4V4() {
   const sourceFile = 'Rivoli-Consumer-GA4-Import-v4.xlsx';
   const file = workbookPath(sourceFile, ['media/rivoli','consumer/rivoli']);
   const missing = {available:false,sourceFile,channels:[] as Ga4Channel[],summaries:[] as Ga4Summary[],itemPurchaseBreakdown:[] as Ga4ItemPurchaseBreakdown[],reason:'Rivoli GA4 v4 import has not been supplied.'};
@@ -113,13 +120,21 @@ export function getGa4V4(year?: number, month?: number) {
     const totalsConsistent=numberOrNull(getValue(row,'Total purchases'))===reportedPurchases && numberOrNull(getValue(row,'Total item revenue'))===itemRevenueAed;
     return [{...date,itemRevenueAed,reportedPurchases,totalsConsistent}];
   });
-  const within=(row:{year:number;month:number})=>(!year||row.year===year)&&(!month||row.month===month);
-  return {available:true,sourceFile,channels:channels.filter(within),summaries:summaries.filter(within),itemPurchaseBreakdown:itemPurchaseBreakdown.filter(within),reason:null};
+  return {available:true,sourceFile,channels,summaries,itemPurchaseBreakdown,reason:null};
 }
 
 export interface CoopBurst {year:number;month:number;name:string;platform:string;objective:string;spendAed:number|null;publicViews:number|null;knownViews:number|null;boostedPosts:number|null;startDate:string;endDate:string;}
 export interface CoopReach {year:number;month:number;date:string;pageReach:number;paidConfirmed:boolean;}
 export function getUnionCoopMedia(year?:number,month?:number) {
+  const base=importedData('unionMedia',parseUnionCoopMedia);
+  const verified=getVerifiedMonths().filter(r=>(!year||r.year===year)&&(!month||r.month===month));
+  const within=(row:{year:number;month:number})=>(!year||row.year===year)&&(!month||row.month===month);
+  const imported=base.bursts.filter(within);
+  // October workbook contains confirmed line items, not fully reconciled paid/organic reach.
+  const october=verified.flatMap(v=>imported.some(r=>r.year===v.year&&r.month===v.month)?[]:v.paid.map(r=>({year:v.year??2026,month:v.month??10,name:r.name,platform:r.name.includes('Meta + TikTok')?'Meta + TikTok':r.name.includes('Meta')?'Meta':r.name.includes('YouTube')?'YouTube':'Not captured',objective:'Not supplied',spendAed:r.spend,publicViews:null,knownViews:/^[\d,]+ (?:known )?views$/i.test(r.delivery)?Number(r.delivery.split(' ')[0]?.replace(/,/g,'')):null,boostedPosts:null,startDate:'',endDate:'',delivery:r.delivery,deliveryNote:r.note,costPer1000:r.cost})));
+  return {...base,baseSourceLoaded:base.available,available:imported.length+october.length+base.dailyReach.filter(within).length>0,bursts:[...imported,...october],dailyReach:base.dailyReach.filter(within),sourceFile:october.length?verified.map(v=>v.sourceFile).join(', '):base.sourceFile,reason:october.length?'Daily page reach and amplified-window reconciliation not supplied.':base.reason};
+}
+function parseUnionCoopMedia() {
   const sourceFile = 'UnionCoop-Media-Burst-Import.xlsx';
   const file = workbookPath(sourceFile,['media/union-coop']);
   const missing = {available:false,sourceFile,bursts:[] as CoopBurst[],dailyReach:[] as CoopReach[],reason:'Verified Union Coop media burst and paid/organic reach exports have not been supplied.'};
@@ -140,6 +155,5 @@ export function getUnionCoopMedia(year?:number,month?:number) {
     return [{year:Number(dateMatch[1]),month:Number(dateMatch[2]),date:dateText,pageReach,paidConfirmed:/^(yes|true|paid|1)$/i.test(String(getValue(row,'Paid confirmed','Paid')??''))}];
   });
   if (!bursts.length&&!dailyReach.length) return {...missing,reason:`${sourceFile} found, but no valid Bursts or Daily Reach entries matched the import contract.`};
-  const within=(row:{year:number;month:number})=>(!year||row.year===year)&&(!month||row.month===month);
-  return {available:true,sourceFile,bursts:bursts.filter(within),dailyReach:dailyReach.filter(within),reason:null};
+  return {available:true,sourceFile,bursts,dailyReach,reason:null};
 }

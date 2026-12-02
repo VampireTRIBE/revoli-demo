@@ -1,0 +1,116 @@
+/* Surface contrast is local to the actual background, not the enclosing tab.
+   Light cards within the dark competitor zone must reset their text tokens. */
+.reference-shell .v2-dark-zone {
+  --zone-ink: #f7f7f4;
+  --zone-muted: #c3c8c4;
+  color: var(--zone-ink) !important;
+  background: #171817 !important;
+  color-scheme: dark;
+  min-width: 0;
+}
+.reference-shell .v2-dark-zone .competition-context-heading h3 { color: var(--zone-ink); }
+.reference-shell .v2-dark-zone .competition-context-heading p,
+.reference-shell .v2-dark-zone .competition-context-actions label > span { color: var(--zone-muted); }
+.reference-shell .v2-dark-zone :is(.v2-competition-highlights,.competition-context-capture,.competition-card,.competition-gallery-card,.competition-register-dialog,.media-comp-register-dialog,.media-comp-card,.media-comp-wall,.media-comp-wall-item,.media-comp-google-formats,.v2-capture-extra,.v2-competition-supplier,.competition-state,.competition-unavailable) {
+  --ink: #222927;
+  --muted: #53605a;
+  --card: #ffffff;
+  --card-2: #f1f3f0;
+  --line: #d8dedb;
+  color: var(--ink);
+  background: var(--card);
+  color-scheme: light;
+}
+.reference-shell .v2-dark-zone .v2-competition-highlights { background: #f8f8f6; color: #222927; border-left-color: #aab5ad; }
+.reference-shell .v2-dark-zone .v2-competition-highlights strong { color: #53605a; }
+.reference-shell .v2-dark-zone .v2-competition-highlights p { color: #222927; overflow-wrap: anywhere; }
+.reference-shell .v2-dark-zone :is(.competition-card,.media-comp-card,.media-comp-wall,.media-comp-google-formats) :is(h3,h4,h5) { color: #222927; }
+.reference-shell .v2-dark-zone :is(.competition-card,.competition-context-capture,.media-comp-card,.media-comp-wall,.media-comp-register-dialog) .competition-source { color: #53605a; }
+.reference-shell .v2-dark-zone .competition-gallery-card h4 { color: #222927; }
+.reference-shell .v2-dark-zone .competition-mix-copy { color: #222927; }
+.reference-shell .v2-dark-zone .media-comp-wall-item small { color: #53605a; }
+.reference-shell .v2-dark-zone .competition-context-capture :is(span,small) { color: #53605a; }
+.reference-shell .v2-dark-zone .competition-context-capture strong { color: #222927; }
+.reference-shell .v2-dark-zone :is(.competition-state.error,.competition-unavailable strong) { color: #a32a25; }
+.reference-shell .v2-dark-zone :is(.competition-context-actions button,.competition-context-actions select) { color-scheme: light; background: #fff; color: #222927; border: 1px solid #b8c0bb; }
+.reference-shell .v2-dark-zone .competition-context-actions .v2-channel-switch button.selected { background: #dce7de; color: #172b20; border-color: #839b89; font-weight: 700; }
+.reference-shell .v2-dark-zone .competition-context-actions button:focus-visible,
+.reference-shell .v2-dark-zone .competition-context-actions select:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reference-shell .v2-dark-zone .v2-competition-source { color: #fff; background: #111; }
+.reference-shell .v2-dark-zone .competition-context-actions { min-width: 0; flex-wrap: wrap; }
+.reference-shell .v2-dark-zone .competition-context-heading { flex-wrap: wrap; }
+/* Creative header: fit all controls on one desktop row; move the entire
+   toolbar below the title on medium screens instead of orphaning Compare. */
+.reference-shell .creative-page .creative-heading { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: end; gap: 16px; margin-bottom: 16px; }
+.reference-shell .creative-page .creative-heading > h2 { align-self: end; min-height: 42px; align-content: center; }
+.reference-shell .creative-page .creative-toolbar { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: flex-end; gap: 12px; width: 100%; min-width: 0; max-width: 100%; }
+.reference-shell .creative-page .creative-filters { display: grid; flex: 1 1 0; width: 100%; max-width: 690px; min-width: 0; grid-template-columns: minmax(85px, .65fr) minmax(215px, 1.35fr) minmax(135px, 1fr); gap: 12px; }
+.reference-shell .creative-page .creative-filters label { min-width: 0; width: 100%; }
+.reference-shell .creative-page .creative-filters select { box-sizing: border-box; min-width: 0; width: 100%; max-width: 100%; height: 42px; padding: 8px 10px 8px 12px; font-size: 12px; color: #222927; background-color: #fff; background-image: none; appearance: auto; color-scheme: light; }
+.reference-shell .creative-page .creative-toolbar > .competition-context-dropdown { flex: 0 0 220px; min-width: 0; width: 220px; max-width: 100%; margin-left: 0; padding-left: 12px; }
+.reference-shell .creative-page .creative-toolbar > .competition-context-dropdown > span { margin-bottom: 5px; }
+.reference-shell .creative-page .creative-toolbar .competition-context-trigger { height: 42px; min-height: 42px; }
+.reference-shell .creative-page .creative-toolbar .competition-context-trigger svg { flex-shrink: 0; }
+.reference-shell .creative-page .v2-highlights-hero { margin: 6px 0 20px; padding: 8px 0 10px; max-width: 100%; }
+.reference-shell .creative-page .v2-highlights-hero h2 { font-size: clamp(20px, 2.3vw, 30px); line-height: 1.32; letter-spacing: -.25px; max-width: 100%; margin: 8px 0 10px; overflow-wrap: break-word; }
+@media(max-width: 1100px) {
+  .reference-shell .creative-page .creative-heading { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .reference-shell .creative-page .creative-heading > h2 { min-height: 0; }
+  .reference-shell .creative-page .creative-toolbar { justify-content: flex-start; }
+  .reference-shell .creative-page .creative-filters { max-width: none; }
+}
+@media(max-width: 850px) {
+  .reference-shell .creative-page .creative-toolbar { flex-wrap: wrap; }
+  .reference-shell .creative-page .creative-filters { flex: 1 1 100%; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .reference-shell .creative-page .creative-filters label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .reference-shell .creative-page .creative-toolbar > .competition-context-dropdown { flex: 1 1 100%; width: 100%; border-left: 0; border-top: 1px solid #d8dedb; padding: 10px 0 0; }
+}
+@media(max-width: 420px) {
+  .reference-shell .creative-page .creative-filters { grid-template-columns: minmax(0,1fr); }
+  .reference-shell .creative-page .creative-filters label:nth-child(2) { grid-column: auto; grid-row: auto; }
+  .reference-shell .v2-dark-zone { padding: 10px; }
+}
+.cleo-window-groups { grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); align-items: stretch; }
+.cleo-window-groups > section { display:flex; flex-direction:column; min-width:0; gap:6px; }
+.cleo-window-groups h4 { margin:0; font-size:11px; color:#53605a; }
+.cleo-window-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); flex:1; gap:8px; }
+.cleo-window-chip { display:inline-block; padding:3px 6px; border:1px solid #c7ceca; border-radius:4px; background:#f2f4f1; color:#43504a; font-size:10px; font-weight:650; }
+.cleo-scroll :is(th,td).cleo-own-share { background:#edf2ed; font-weight:700; color:#263b30; }
+.v2-share-track i.v2-share-refund { background:#727277; }
+@media(max-width:1050px){.cleo-window-groups {grid-template-columns:repeat(2,minmax(0,1fr));}.cleo-window-groups>section:first-child{grid-column:1/-1;}}
+@media(max-width:700px){.cleo-window-groups {grid-template-columns:minmax(0,1fr);}}
+.v2-launch-scroll { max-width:100%; overflow-x:auto; }
+.v2-launch-scroll svg { display:block; width:100%; }
+.v2-launch-data { font-size:11px; color:#53605a; margin-top:8px; }
+.v2-register-thumb { width:80px; height:64px; object-fit:contain; background:#f2f2ef; }
+
+/* Verified monthly Creative cards share the dashboard's KPI hierarchy.
+   Scope to this panel so historical and competition cards remain unchanged. */
+.creative-page .verified-monthly-panel .verified-metric-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:12px; min-width:0;
+}
+.creative-page .verified-monthly-panel :is(.verified-metric-card,.verified-contest-card) {
+  display:flex; flex-direction:column; align-items:stretch; gap:7px; min-height:0; min-width:0; padding:16px; overflow-wrap:anywhere;
+}
+.creative-page .verified-monthly-panel .creative-kpi-label {
+  font-size:11px; font-weight:700; letter-spacing:.045em; line-height:1.45; color:#53605a;
+}
+.app-shell .creative-page .verified-monthly-panel .creative-kpi-value {
+  display:block; margin:0; color:#141413!important; font-size:clamp(23px,2.1vw,30px); font-weight:780; line-height:1.2; letter-spacing:-.025em; font-variant-numeric:tabular-nums;
+}
+.creative-page .verified-monthly-panel .creative-kpi-value.unavailable {font-size:18px;}
+.creative-page .verified-monthly-panel .creative-kpi-detail {display:block; margin:0; color:#53605a; font-size:12px; line-height:1.5; letter-spacing:normal; text-transform:none;}
+.creative-page .verified-monthly-panel .creative-card-history {padding-top:0;}
+.creative-page .verified-monthly-panel .v2-sparkbars {max-width:272px; height:27px;}
+.creative-page .verified-publishing-breakdown {display:flex; flex-wrap:wrap; gap:8px 24px; border-top:1px solid var(--v2-line); padding-top:9px; margin-top:2px;}
+.creative-page .verified-publishing-breakdown > div {display:flex; align-items:baseline; gap:6px;}
+.creative-page .verified-publishing-breakdown strong {font-size:16px; font-variant-numeric:tabular-nums; color:#141413;}
+.creative-page .verified-publishing-breakdown span {font-size:12px; color:#53605a; text-transform:capitalize;}
+.creative-page .verified-aggregate > .verified-metric-grid {margin-top:10px;}
+.creative-page .verified-aggregate :is(.verified-metric-card,.verified-contest-card) {border:1px solid var(--v2-line); border-radius:8px; padding:12px;}
+.creative-page .verified-aggregate .creative-kpi-value {font-size:24px!important;}
+.creative-page .verified-paid-total {margin-bottom:12px;}
+.creative-page .verified-monthly-panel .creative-top-meta h3 {font-size:14px; letter-spacing:0; text-transform:none; line-height:1.4;}
+.creative-page .verified-monthly-panel .creative-top-meta > span {font-size:11px;}
+.creative-page .verified-monthly-panel .creative-top-meta p {font-size:12px; line-height:1.5;}
+@media(max-width:500px){.creative-page .verified-monthly-panel .verified-metric-grid {grid-template-columns:minmax(0,1fr);}.creative-page .verified-monthly-panel :is(.verified-metric-card,.verified-contest-card){padding:12px;}}
